@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Crop Tool - UI Controller
  */
 const CropToolController = (function() {
@@ -22,7 +22,7 @@ const CropToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="cropUploadArea">
-                    <input type="file" id="cropFileInput" accept="image/*">
+                    <input type="file" style="display: none;" id="cropFileInput" accept="image/*">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop an image here or click to browse</div>
                     <div class="upload-hint">Click and drag on the image to select crop area</div>

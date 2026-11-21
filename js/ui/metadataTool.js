@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Metadata Scrubber - UI Controller
  * Inspects and scrubs tracking tags, author identities, and EXIF/GPS metadata
  * Swiss Minimalist Design System Compliant
@@ -24,7 +24,7 @@ const MetadataToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="metaUploadArea">
-                    <input type="file" id="metaFileInput" accept=".pdf,image/png,image/jpeg,image/webp">
+                    <input type="file" style="display: none;" id="metaFileInput" accept=".pdf,image/png,image/jpeg,image/webp">
                     <div class="upload-icon material-symbols-outlined">shield_person</div>
                     <div class="upload-text">Drop a PDF or Image here or click to browse</div>
                     <div class="upload-hint">Sanitize PDF metadata or strip EXIF/GPS tags from photos</div>

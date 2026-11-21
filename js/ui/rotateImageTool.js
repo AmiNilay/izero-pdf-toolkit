@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Rotate Image Tool - UI Controller
  */
 const RotateImageToolController = (function() {
@@ -22,7 +22,7 @@ const RotateImageToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="rotateImgUploadArea">
-                    <input type="file" id="rotateImgFileInput" accept="image/*">
+                    <input type="file" style="display: none;" id="rotateImgFileInput" accept="image/*">
                     <div class="upload-icon material-symbols-outlined">image</div>
                     <div class="upload-text">Drop an image here or click to browse</div>
                     <div class="upload-hint">Supports JPG, PNG, WebP</div>

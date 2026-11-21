@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Lock PDF - UI Controller with Live Preview
  */
 
@@ -22,7 +22,7 @@ const LockToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="lockUploadArea">
-                    <input type="file" id="lockFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="lockFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop a PDF here or click to browse</div>
                     <div class="upload-hint">Password protect your PDF</div>

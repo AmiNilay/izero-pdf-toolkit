@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Redact PDF - UI Controller
  * Interactive Click-and-Drag Blackout Redaction
  * Swiss Minimalist Design System Compliant
@@ -30,7 +30,7 @@ const RedactToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="redactUploadArea">
-                    <input type="file" id="redactFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="redactFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">ink_eraser</div>
                     <div class="upload-text">Drop a PDF here or click to browse</div>
                     <div class="upload-hint">True Stream Redaction • Irreversible Client-Side Purge</div>

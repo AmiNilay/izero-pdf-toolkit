@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Merge PDF - UI Controller
  */
 
@@ -20,7 +20,7 @@ const MergeToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="mergeUploadArea">
-                    <input type="file" id="mergeFileInput" accept=".pdf,application/pdf" multiple>
+                    <input type="file" style="display: none;" id="mergeFileInput" accept=".pdf,application/pdf" multiple>
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop your PDFs here or click to browse</div>
                     <div class="upload-hint">Select multiple PDF files to merge</div>

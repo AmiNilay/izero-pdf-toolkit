@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Compress Tool - UI Controller with Size Presets
  */
 
@@ -30,7 +30,7 @@ const CompressToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="compressUploadArea">
-                    <input type="file" id="compressFileInput" accept=".pdf,application/pdf,image/*">
+                    <input type="file" style="display: none;" id="compressFileInput" accept=".pdf,application/pdf,image/*">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop a PDF or image here or click to browse</div>
                     <div class="upload-hint">Supports PDF, JPG, PNG, WebP</div>

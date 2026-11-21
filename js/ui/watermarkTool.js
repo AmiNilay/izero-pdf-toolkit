@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Watermark Tool - UI Controller
  */
 const WatermarkToolController = (function() {
@@ -18,7 +18,7 @@ const WatermarkToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="wmUploadArea">
-                    <input type="file" id="wmFileInput" accept="image/*">
+                    <input type="file" style="display: none;" id="wmFileInput" accept="image/*">
                     <div class="upload-icon material-symbols-outlined">image</div>
                     <div class="upload-text">Drop an image here or click to browse</div>
                     <div class="upload-hint">Supports JPG, PNG, WebP</div>

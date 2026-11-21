@@ -1,4 +1,4 @@
-/**
+﻿/**
  * PDF to JPG - UI Controller
  */
 
@@ -20,7 +20,7 @@ const PdfToJpgController = (function() {
                 </div>
 
                 <div class="upload-area" id="pdfJpgUploadArea">
-                    <input type="file" id="pdfJpgFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="pdfJpgFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">photo</div>
                     <div class="upload-text">Drop your PDF here or click to browse</div>
                     <div class="upload-hint">Supports up to 100MB</div>

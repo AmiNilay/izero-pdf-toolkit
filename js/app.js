@@ -11,7 +11,7 @@
     // ============================================
     const APP = {
         name: 'iZeroPDF',
-        version: '2.0.0',
+        version: '2.5.0',
         tagline: 'Your PDF & Image Toolkit',
         cacheKey: 'izero-pdf-cache-consent'
     };
@@ -133,6 +133,9 @@
         
         // Initialize Tool Cards
         initToolCards();
+
+        // Initialize Universal Click-to-Browse on all upload zones
+        initUploadAreas();
         
         // Check Browser Compatibility
         checkBrowserSupport();
@@ -144,6 +147,33 @@
         document.title = APP.name + ' - ' + APP.tagline;
         
         console.log('Cache enabled: ' + cacheEnabled);
+    }
+
+    // ============================================
+    // UNIVERSAL CLICK-TO-BROWSE UPLOAD AREAS
+    // ============================================
+    function initUploadAreas() {
+        let lastUploadTriggerTime = 0;
+
+        document.addEventListener('click', function(e) {
+            const dropzone = e.target.closest('.upload-area, .upload-dropzone');
+            if (!dropzone) return;
+
+            // Do not intercept if user clicked interactive buttons/inputs inside (like remove file, actions, selects)
+            if (e.target.closest('a, select, textarea, input:not([type="file"]), .remove-file-btn, .file-item, .btn-action')) {
+                return;
+            }
+
+            const fileInput = dropzone.querySelector('input[type="file"]');
+            if (!fileInput || e.target === fileInput) return;
+
+            // Debounce to prevent multiple dialog triggers
+            const now = Date.now();
+            if (now - lastUploadTriggerTime < 350) return;
+            lastUploadTriggerTime = now;
+
+            fileInput.click();
+        });
     }
 
     // ============================================

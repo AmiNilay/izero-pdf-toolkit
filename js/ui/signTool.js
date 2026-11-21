@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Sign PDF - UI Controller
  * Interactive Signature Creation, Positioning, and Stamping
  * Swiss Minimalist Design System Compliant
@@ -42,7 +42,7 @@ const SignToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="signUploadArea">
-                    <input type="file" id="signFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="signFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">draw</div>
                     <div class="upload-text">Drop your PDF here or click to browse</div>
                     <div class="upload-hint">Upload a PDF document to sign</div>
@@ -90,7 +90,7 @@ const SignToolController = (function() {
 
                         <!-- Panel: Upload -->
                         <div id="sigPanelUpload" style="display: none; flex-direction: column; gap: 12px;">
-                            <input type="file" id="sigImageUploadInput" accept="image/png,image/jpeg,image/webp">
+                            <input type="file" style="display: none;" id="sigImageUploadInput" accept="image/png,image/jpeg,image/webp">
                             <div id="sigUploadPreviewContainer" style="display: none;">
                                 <img id="sigUploadedImg" style="max-width: 250px; max-height: 100px; border: 2px solid var(--dp-color-ink); background: #ffffff; padding: 4px; display: block;">
                             </div>

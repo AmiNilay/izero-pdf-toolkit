@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Resize Tool - UI Controller
  */
 
@@ -21,7 +21,7 @@ const ResizeToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="resizeUploadArea">
-                    <input type="file" id="resizeFileInput" accept="image/*">
+                    <input type="file" style="display: none;" id="resizeFileInput" accept="image/*">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop an image here or click to browse</div>
                     <div class="upload-hint">Resize images precisely</div>

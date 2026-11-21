@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Rotate PDF - UI Controller with Live Preview
  */
 
@@ -23,7 +23,7 @@ const RotateToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="rotateUploadArea">
-                    <input type="file" id="rotateFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="rotateFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop a PDF here or click to browse</div>
                     <div class="upload-hint">Rotate PDF pages</div>

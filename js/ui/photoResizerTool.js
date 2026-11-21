@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Photo Resizer Tool - UI Controller with Templates
  */
 
@@ -145,7 +145,7 @@ const PhotoResizerToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="resizerUploadArea">
-                    <input type="file" id="resizerFileInput" accept="image/*">
+                    <input type="file" style="display: none;" id="resizerFileInput" accept="image/*">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop an image here or click to browse</div>
                     <div class="upload-hint">Supports JPG, PNG, WebP, BMP, GIF</div>

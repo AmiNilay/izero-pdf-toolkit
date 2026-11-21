@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Background Removal Tool - UI Controller
  * Client-Side Transparency Extraction & Signature Cleaning
  * Swiss Minimalist Design System Compliant
@@ -23,7 +23,7 @@ const BgRemovalToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="bgUploadArea">
-                    <input type="file" id="bgFileInput" accept="image/png,image/jpeg,image/webp,image/bmp">
+                    <input type="file" style="display: none;" id="bgFileInput" accept="image/png,image/jpeg,image/webp,image/bmp">
                     <div class="upload-icon material-symbols-outlined">auto_fix_high</div>
                     <div class="upload-text">Drop an Image here or click to browse</div>
                     <div class="upload-hint">Extract transparent signatures, logos & portraits • 100% Client-Side</div>

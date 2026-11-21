@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Remove Pages - UI Controller with Live Preview
  */
 
@@ -23,7 +23,7 @@ const RemovePagesToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="removeUploadArea">
-                    <input type="file" id="removeFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="removeFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop a PDF here or click to browse</div>
                     <div class="upload-hint">Select pages to delete</div>

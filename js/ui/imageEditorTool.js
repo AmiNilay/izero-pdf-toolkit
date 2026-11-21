@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Image Editor - UI Controller
  * Features: Circle Crop, Square Crop, Round Corners, Rotate, Flip, Watermark
  */
@@ -27,7 +27,7 @@ const ImageEditorToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="editorUploadArea">
-                    <input type="file" id="editorFileInput" accept="image/*">
+                    <input type="file" style="display: none;" id="editorFileInput" accept="image/*">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop an image here or click to browse</div>
                     <div class="upload-hint">Supports JPG, PNG, WebP, BMP, GIF</div>

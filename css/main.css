@@ -811,15 +811,25 @@ span.tool-badge-new,
 }
 
 /* Upload Drop Zone */
+#toolContent .upload-area input[type="file"],
+.upload-area input[type="file"],
+#toolContent .upload-dropzone input[type="file"],
+.upload-dropzone input[type="file"] {
+    display: none !important;
+}
+
 #toolContent .upload-area,
-.upload-area {
+.upload-area,
+#toolContent .upload-dropzone,
+.upload-dropzone {
     border: var(--dp-border-rule) dashed var(--dp-color-ink);
     background: var(--dp-color-surface);
     color: var(--dp-color-ink);
     border-radius: 0 !important;
     padding: 48px 24px;
     text-align: center;
-    cursor: pointer;
+    cursor: pointer !important;
+    user-select: none;
     min-height: 200px;
     display: flex;
     flex-direction: column;
@@ -827,10 +837,13 @@ span.tool-badge-new,
     justify-content: center;
     margin-bottom: 24px;
     box-shadow: none !important;
+    transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 #toolContent .upload-area:hover,
-.upload-area:hover {
+.upload-area:hover,
+#toolContent .upload-dropzone:hover,
+.upload-dropzone:hover {
     background: #e5e5e5;
     border-style: solid;
 }

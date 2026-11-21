@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Images to PDF - UI Controller
  */
 
@@ -20,7 +20,7 @@ const ImageToPdfController = (function() {
                 </div>
 
                 <div class="upload-area" id="imageUploadArea">
-                    <input type="file" id="imageFileInput" accept="image/*" multiple>
+                    <input type="file" style="display: none;" id="imageFileInput" accept="image/*" multiple>
                     <div class="upload-icon material-symbols-outlined">image</div>
                     <div class="upload-text">Drop your images here or click to browse</div>
                     <div class="upload-hint">Supports JPG, PNG, WebP, BMP, GIF</div>

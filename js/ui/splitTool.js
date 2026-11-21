@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Split PDF - UI Controller
  */
 
@@ -21,7 +21,7 @@ const SplitToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="splitUploadArea">
-                    <input type="file" id="splitFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="splitFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop a PDF here or click to browse</div>
                     <div class="upload-hint">Split PDF into parts</div>

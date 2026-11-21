@@ -1,4 +1,4 @@
-/**
+﻿/**
  * OCR Tool - UI Controller
  * Client-Side Text Extraction from PDFs and Images
  * Swiss Minimalist Design System Compliant
@@ -24,7 +24,7 @@ const OcrToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="ocrUploadArea">
-                    <input type="file" id="ocrFileInput" accept=".pdf,image/png,image/jpeg,image/webp,image/bmp">
+                    <input type="file" style="display: none;" id="ocrFileInput" accept=".pdf,image/png,image/jpeg,image/webp,image/bmp">
                     <div class="upload-icon material-symbols-outlined">document_scanner</div>
                     <div class="upload-text">Drop a PDF or Image here or click to browse</div>
                     <div class="upload-hint">100% Client-Side Text Extraction • Zero Cloud Uploads</div>

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Image Converter - UI Controller
  */
 
@@ -20,7 +20,7 @@ const ImageConverterToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="converterUploadArea">
-                    <input type="file" id="converterFileInput" accept="image/*" multiple>
+                    <input type="file" style="display: none;" id="converterFileInput" accept="image/*" multiple>
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop your images here or click to browse</div>
                     <div class="upload-hint">Supports 60+ formats including HEIC, RAW, TIFF, JPG, PNG, WebP</div>

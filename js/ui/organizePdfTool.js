@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Organize PDF - UI Controller with Live Preview
  */
 
@@ -24,7 +24,7 @@ const OrganizePdfToolController = (function() {
                 </div>
 
                 <div class="upload-area" id="organizeUploadArea">
-                    <input type="file" id="organizeFileInput" accept=".pdf,application/pdf">
+                    <input type="file" style="display: none;" id="organizeFileInput" accept=".pdf,application/pdf">
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop a PDF here or click to browse</div>
                     <div class="upload-hint">Organize your PDF pages</div>

@@ -34,7 +34,7 @@ function renderPdfToDocxTool() {
                     <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 12px; display: block;">article</span>
                     <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Select PDF to Convert to Word</h3>
                     <p style="font-size: 14px; opacity: 0.7; margin-bottom: 16px;">Zero server conversion. Native OpenXML reconstruction inside browser memory.</p>
-                    <button class="btn btn-primary" type="button" id="browseBtn">Browse Files</button>
+                    <div class="upload-text" style="font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 8px;">Drop your PDF here or click to browse</div>
                     <input type="file" id="docxFileInput" accept=".pdf,application/pdf" style="display: none;">
                 </div>
 
@@ -108,10 +108,8 @@ function renderPdfToDocxTool() {
         if (typeof Router !== 'undefined') Router.navigate('home');
     });
 
-    browseBtn.addEventListener('click', () => fileInput.click());
-    dropzone.addEventListener('click', (e) => {
-        if (e.target !== browseBtn) fileInput.click();
-    });
+    if (browseBtn) browseBtn.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('click', () => fileInput.click());
 
     dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();

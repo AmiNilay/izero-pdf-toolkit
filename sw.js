@@ -1,5 +1,5 @@
 // Service Worker for iZeroPDF
-const CACHE_NAME = 'izero-pdf-v2.4.0';
+const CACHE_NAME = 'izero-pdf-v2.5.0';
 const STATIC_ASSETS = [
     '/',
     '/index.html',

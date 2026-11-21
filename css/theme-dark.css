@@ -91,13 +91,15 @@
     color: #0a0a0a;
 }
 
-[data-theme="dark"] .upload-area {
+[data-theme="dark"] .upload-area,
+[data-theme="dark"] .upload-dropzone {
     background: #141414;
     border-color: #ffffff;
     color: #ffffff;
 }
 
-[data-theme="dark"] .upload-area:hover {
+[data-theme="dark"] .upload-area:hover,
+[data-theme="dark"] .upload-dropzone:hover {
     background: #1a1a1a;
 }
 
