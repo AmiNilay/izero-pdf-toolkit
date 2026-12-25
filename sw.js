@@ -1,5 +1,5 @@
 // Service Worker for iZeroPDF
-const CACHE_NAME = 'izero-pdf-v2.5.0';
+const CACHE_NAME = 'izero-pdf-v2.5.1';
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -13,7 +13,6 @@ const STATIC_ASSETS = [
     // JavaScript - Core
     '/js/app.js',
     '/js/router.js',
-    '/js/state.js',
     
     // JavaScript - Utils
     '/js/utils/validators.js',
@@ -31,7 +30,6 @@ const STATIC_ASSETS = [
     '/js/core/splitEngine.js',
     '/js/core/compressEngine.js',
     '/js/core/imageConverter.js',
-    '/js/core/imageEditorEngine.js',
     '/js/core/signEngine.js',
     '/js/core/metadataEngine.js',
     '/js/core/ocrEngine.js',
@@ -43,7 +41,6 @@ const STATIC_ASSETS = [
     '/js/core/nupEngine.js',
     '/js/core/compareEngine.js',
     '/js/core/batchEngine.js',
-    '/js/workers/imageWorker.js',
     
     // JavaScript - UI Controllers
     '/js/ui/imageToPdf.js',

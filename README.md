@@ -122,6 +122,12 @@ Open `http://localhost:8000` in any modern web browser.
 
 ---
 
+## ✅ Tests
+
+The tests in [`tests/`](tests/) run on GitHub Actions for every push and pull request. They open the site in headless Chrome, use the tools and check the files they produce. Results are on the [Actions page](https://github.com/AmiNilay/izero-pdf-toolkit/actions).
+
+---
+
 ## 📖 Documentation
 
 - [2026 Features Roadmap & Plan](docs/features-plan-2026.md)
