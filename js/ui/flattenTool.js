@@ -12,8 +12,10 @@ function renderFlattenTool() {
     container.style.visibility = 'visible';
     container.style.opacity = '1';
 
+    const MAX_ROWS = 500;
     let currentFile = null;
     let flattenedPdfBytes = null;
+    let fileVersion = 0; // Goes up with every file, so late results of an earlier one are ignored
 
     container.innerHTML = `
         <div class="tool-workspace">
@@ -50,12 +52,12 @@ function renderFlattenTool() {
 
                     <!-- Fields Matrix -->
                     <div id="fieldsContainer" style="margin-bottom: 24px;">
-                        <h4 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Detected Interactive Fields</h4>
+                        <h4 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Detected Fields & Annotations</h4>
                         <div id="fieldsTableWrapper" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--dp-color-ink);">
                             <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                                 <thead>
                                     <tr style="background: var(--dp-color-surface); border-bottom: 1px solid var(--dp-color-ink); text-align: left;">
-                                        <th style="padding: 8px 12px; font-weight: 700;">Field Name</th>
+                                        <th style="padding: 8px 12px; font-weight: 700;">Name</th>
                                         <th style="padding: 8px 12px; font-weight: 700;">Type</th>
                                         <th style="padding: 8px 12px; font-weight: 700;">Current Value</th>
                                     </tr>
@@ -65,10 +67,12 @@ function renderFlattenTool() {
                         </div>
                     </div>
 
+                    <ul id="flattenNotes" style="display: none; margin: 0 0 20px; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere;"></ul>
+
                     <!-- Action Bar -->
                     <div style="display: flex; justify-content: space-between; align-items: center; border-top: 2px solid var(--dp-color-ink); padding-top: 20px;">
                         <p style="font-size: 13px; opacity: 0.8; max-width: 500px; margin: 0;">
-                            Flattening permanently bakes all entered text, ticks, and signatures into the background layer. Form fields cannot be edited or cleared afterwards.
+                            Flattening permanently draws all entered text, ticks, signatures, and annotations into the page. They cannot be edited or cleared afterwards. Links keep working.
                         </p>
                         <button class="btn btn-primary" id="executeFlattenBtn" style="min-width: 200px;">
                             <span class="material-symbols-outlined">lock</span> Flatten & Lock PDF
@@ -76,10 +80,11 @@ function renderFlattenTool() {
                     </div>
 
                     <!-- Result Panel -->
-                    <div id="flattenResultPanel" style="display: none; margin-top: 24px; padding: 16px; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); display: flex; justify-content: space-between; align-items: center;">
+                    <div id="flattenResultPanel" style="display: none; margin-top: 24px; padding: 16px; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); justify-content: space-between; align-items: center; gap: 16px;">
                         <div>
-                            <span style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #15803d; display: block;">✔ PDF Immutable & Flattened</span>
-                            <span style="font-size: 13px; opacity: 0.85;">All AcroForms and interactive widgets successfully frozen.</span>
+                            <span style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #15803d; display: block;">✔ PDF Flattened</span>
+                            <span id="flattenResultInfo" style="font-size: 13px; opacity: 0.85;"></span>
+                            <ul id="flattenResultNotes" style="display: none; margin: 8px 0 0; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere;"></ul>
                         </div>
                         <button class="btn btn-primary" id="downloadFlattenedBtn">
                             <span class="material-symbols-outlined">download</span> Download Flattened PDF
@@ -99,8 +104,11 @@ function renderFlattenTool() {
     const changeFileBtn = document.getElementById('changeFileBtn');
     const auditSummary = document.getElementById('formAuditSummary');
     const fieldsTableBody = document.getElementById('fieldsTableBody');
+    const notesList = document.getElementById('flattenNotes');
     const executeBtn = document.getElementById('executeFlattenBtn');
     const resultPanel = document.getElementById('flattenResultPanel');
+    const resultInfo = document.getElementById('flattenResultInfo');
+    const resultNotes = document.getElementById('flattenResultNotes');
     const downloadBtn = document.getElementById('downloadFlattenedBtn');
 
     // Navigation
@@ -132,25 +140,41 @@ function renderFlattenTool() {
         if (e.target.files && e.target.files[0]) {
             handleFileSelect(e.target.files[0]);
         }
+        fileInput.value = ''; // So the same file can be picked again
     });
 
-    changeFileBtn.addEventListener('click', () => {
-        currentFile = null;
+    changeFileBtn.addEventListener('click', resetFile);
+
+    function clearResult() {
         flattenedPdfBytes = null;
-        fileInput.value = '';
+        resultPanel.style.display = 'none';
+    }
+
+    function resetFile() {
+        fileVersion++;
+        currentFile = null;
+        clearResult();
         panel.style.display = 'none';
         dropzone.style.display = 'block';
-        resultPanel.style.display = 'none';
-    });
+    }
 
-    function escapeHtml(str) {
-        if (!str) return '';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+    function showNotes(list, notes) {
+        list.innerHTML = notes.map(note => `<li>${FileHelpers.escapeHtml(note)}</li>`).join('');
+        list.style.display = notes.length ? 'block' : 'none';
+    }
+
+    function setBusy(isBusy) {
+        executeBtn.disabled = isBusy;
+        executeBtn.innerHTML = isBusy
+            ? '<span class="material-symbols-outlined">hourglass_empty</span> Flattening...'
+            : '<span class="material-symbols-outlined">lock</span> Flatten & Lock PDF';
+    }
+
+    function countItems(fieldCount, annotationCount) {
+        const fields = `${fieldCount} form field${fieldCount === 1 ? '' : 's'}`;
+        const annotations = `${annotationCount} annotation${annotationCount === 1 ? '' : 's'}`;
+        if (!annotationCount) return fields;
+        return fieldCount ? `${fields} and ${annotations}` : annotations;
     }
 
     async function handleFileSelect(file) {
@@ -159,56 +183,92 @@ function renderFlattenTool() {
             return;
         }
 
+        const version = ++fileVersion;
         currentFile = file;
+        clearResult();
+        setBusy(false);
+        executeBtn.disabled = true; // Until the file has been read
         document.getElementById('pdfFileName').textContent = file.name;
         dropzone.style.display = 'none';
         panel.style.display = 'block';
-        resultPanel.style.display = 'none';
-        auditSummary.textContent = 'Inspecting form fields...';
+        auditSummary.textContent = 'Inspecting document structure...';
+        fieldsTableBody.innerHTML = '';
+        showNotes(notesList, []);
 
         try {
             const audit = await FlattenEngine.inspectPdfForms(file);
-            if (audit.hasForm) {
-                auditSummary.textContent = `Found ${audit.fieldCount} interactive form field(s) across ${audit.pageCount} page(s).`;
-                fieldsTableBody.innerHTML = audit.fields.map(f => `
-                    <tr style="border-bottom: 1px solid #e0e0e0;">
-                        <td style="padding: 8px 12px; font-weight: 700;">${escapeHtml(f.name)}</td>
-                        <td style="padding: 8px 12px; opacity: 0.8;">${escapeHtml(f.type)}</td>
-                        <td style="padding: 8px 12px; font-family: monospace;">${escapeHtml(f.value || '—')}</td>
-                    </tr>
-                `).join('');
-            } else {
-                auditSummary.textContent = `Document has ${audit.pageCount} page(s). No AcroForm fields found (annotations & comments will be flattened).`;
-                fieldsTableBody.innerHTML = `
-                    <tr>
-                        <td colspan="3" style="padding: 16px; text-align: center; opacity: 0.7;">No interactive AcroForm fields detected.</td>
-                    </tr>
-                `;
-            }
+            if (version !== fileVersion || !panel.isConnected) return;
+            showAudit(audit);
+            executeBtn.disabled = false;
         } catch (e) {
+            if (version !== fileVersion || !panel.isConnected) return;
             console.error('Audit failed:', e);
-            auditSummary.textContent = 'Document ready for flattening.';
+            resetFile();
+            alert('Could not open this PDF: ' + e.message);
         }
+    }
+
+    function showAudit(audit) {
+        const rows = audit.fields.concat(audit.annotations.map(a => ({
+            name: `Page ${a.page}`,
+            type: a.type,
+            value: a.value
+        })));
+
+        auditSummary.textContent = rows.length
+            ? `Found ${countItems(audit.fieldCount, audit.annotations.length)} across ${audit.pageCount} page(s).`
+            : `Document has ${audit.pageCount} page(s). No form fields or annotations found.`;
+
+        fieldsTableBody.innerHTML = rows.slice(0, MAX_ROWS).map(f => `
+            <tr style="border-bottom: 1px solid #e0e0e0;">
+                <td style="padding: 8px 12px; font-weight: 700;">${FileHelpers.escapeHtml(f.name)}</td>
+                <td style="padding: 8px 12px; opacity: 0.8;">${FileHelpers.escapeHtml(f.type)}</td>
+                <td style="padding: 8px 12px; font-family: monospace;">${FileHelpers.escapeHtml(f.value || '—')}</td>
+            </tr>
+        `).join('');
+        if (rows.length === 0 || rows.length > MAX_ROWS) {
+            fieldsTableBody.innerHTML += `
+                <tr>
+                    <td colspan="3" style="padding: 16px; text-align: center; opacity: 0.7;">${rows.length ? `And ${rows.length - MAX_ROWS} more.` : 'Nothing to flatten in this document.'}</td>
+                </tr>
+            `;
+        }
+
+        const notes = [];
+        if (audit.signed) {
+            notes.push('This PDF is digitally signed. Flattening keeps the picture of the signature, but the signature will no longer be valid.');
+        }
+        if (audit.popupTexts) {
+            notes.push('Comments with pop-up text: ' + audit.popupTexts + '. Their marks stay on the page, but the pop-up text is not printed on it and will be removed.');
+        }
+        showNotes(notesList, notes);
     }
 
     executeBtn.addEventListener('click', async () => {
         if (!currentFile) return;
 
-        executeBtn.disabled = true;
-        executeBtn.innerHTML = '<span class="material-symbols-outlined">hourglass_empty</span> Flattening...';
+        const version = fileVersion;
+        clearResult();
+        setBusy(true);
 
         try {
-            flattenedPdfBytes = await FlattenEngine.flattenPdf(currentFile);
+            const { bytes, report } = await FlattenEngine.flattenWithReport(currentFile);
+            if (version !== fileVersion || !panel.isConnected) return;
+            flattenedPdfBytes = bytes;
+            resultInfo.textContent = report.fieldCount || report.annotationCount
+                ? `Drawn into the page: ${countItems(report.fieldCount, report.annotationCount)}.`
+                : 'No visible form fields or annotations had to be drawn into the page.';
+            showNotes(resultNotes, FlattenEngine.describeWarnings(report));
             resultPanel.style.display = 'flex';
             if (typeof window.incrementFileCount === 'function') {
                 window.incrementFileCount();
             }
         } catch (err) {
+            if (version !== fileVersion || !panel.isConnected) return;
             console.error('Flatten error:', err);
             alert('Error flattening document: ' + err.message);
         } finally {
-            executeBtn.disabled = false;
-            executeBtn.innerHTML = '<span class="material-symbols-outlined">lock</span> Flatten & Lock PDF';
+            if (version === fileVersion) setBusy(false);
         }
     });
 
