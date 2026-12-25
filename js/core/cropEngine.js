@@ -5,53 +5,38 @@
 const CropEngine = (function() {
     'use strict';
 
+    // The canvas backing store always has the size of the source image, so every
+    // coordinate below is a whole source pixel however CSS scales the preview.
     let cropState = {
         image: null,
         canvas: null,
         ctx: null,
-        startX: 0,
-        startY: 0,
-        endX: 0,
-        endY: 0,
-        isDragging: false,
-        isDrawing: false,
         cropRect: null,
-        originalImage: null
+        aspectRatio: null,
+        showGrid: true,
+        drag: null,
+        onChange: null
     };
 
     /**
      * Initialize crop tool
+     * @param {Function} onChange - called with the selection (or null) whenever it changes
      */
-    function initCrop(canvas, image) {
-        const ctx = canvas.getContext('2d');
-        
+    function initCrop(canvas, image, onChange) {
         cropState.image = image;
         cropState.canvas = canvas;
-        cropState.ctx = ctx;
-        cropState.originalImage = image;
-        
-        // Set canvas size to image dimensions or fit in container
-        const containerWidth = canvas.parentElement.clientWidth - 20;
-        const containerHeight = 500;
-        const ratio = Math.min(containerWidth / image.width, containerHeight / image.height);
-        const displayWidth = Math.min(image.width, containerWidth);
-        const displayHeight = Math.min(image.height, containerHeight);
+        cropState.ctx = canvas.getContext('2d');
+        cropState.onChange = onChange || null;
+        cropState.aspectRatio = null;
         
         canvas.width = image.width;
         canvas.height = image.height;
         canvas.style.maxWidth = '100%';
         canvas.style.height = 'auto';
+        canvas.style.touchAction = 'none';
         
-        // Draw image
-        drawImage();
-        
-        // Add event listeners
         setupEventListeners(canvas);
-        
-        // Reset crop state
-        cropState.cropRect = null;
-        cropState.isDragging = false;
-        cropState.isDrawing = false;
+        resetCrop();
         
         return {
             canvas,
@@ -61,184 +46,208 @@ const CropEngine = (function() {
     }
 
     /**
-     * Set up event listeners for cropping
+     * Set up event listeners for cropping (pointer events cover mouse, touch and pen)
      */
     function setupEventListeners(canvas) {
-        // Remove old listeners
-        canvas.removeEventListener('mousedown', onMouseDown);
-        canvas.removeEventListener('mousemove', onMouseMove);
-        canvas.removeEventListener('mouseup', onMouseUp);
-        canvas.removeEventListener('mouseleave', onMouseUp);
-        
-        canvas.addEventListener('mousedown', onMouseDown);
-        canvas.addEventListener('mousemove', onMouseMove);
-        canvas.addEventListener('mouseup', onMouseUp);
-        canvas.addEventListener('mouseleave', onMouseUp);
-        
-        // Touch events for mobile
-        canvas.removeEventListener('touchstart', onTouchStart);
-        canvas.removeEventListener('touchmove', onTouchMove);
-        canvas.removeEventListener('touchend', onTouchEnd);
-        
-        canvas.addEventListener('touchstart', onTouchStart, { passive: false });
-        canvas.addEventListener('touchmove', onTouchMove, { passive: false });
-        canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointermove', onPointerMove);
+        canvas.addEventListener('pointerup', onPointerUp);
+        canvas.addEventListener('pointercancel', onPointerUp);
+    }
+
+    function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     /**
-     * Mouse events
+     * Source pixels per CSS pixel of the preview
      */
-    function onMouseDown(e) {
-        const rect = cropState.canvas.getBoundingClientRect();
-        const scaleX = cropState.canvas.width / rect.width;
-        const scaleY = cropState.canvas.height / rect.height;
-        
-        const x = (e.clientX - rect.left) * scaleX;
-        const y = (e.clientY - rect.top) * scaleY;
-        
-        cropState.isDragging = true;
-        cropState.isDrawing = true;
-        cropState.startX = Math.max(0, Math.min(x, cropState.canvas.width));
-        cropState.startY = Math.max(0, Math.min(y, cropState.canvas.height));
-        cropState.endX = cropState.startX;
-        cropState.endY = cropState.startY;
-        cropState.cropRect = null;
+    function getScale() {
+        const { canvas } = cropState;
+        return canvas.clientWidth ? canvas.width / canvas.clientWidth : 1;
     }
 
-    function onMouseMove(e) {
-        if (!cropState.isDragging) return;
-        
-        const rect = cropState.canvas.getBoundingClientRect();
-        const scaleX = cropState.canvas.width / rect.width;
-        const scaleY = cropState.canvas.height / rect.height;
-        
-        const x = (e.clientX - rect.left) * scaleX;
-        const y = (e.clientY - rect.top) * scaleY;
-        
-        cropState.endX = Math.max(0, Math.min(x, cropState.canvas.width));
-        cropState.endY = Math.max(0, Math.min(y, cropState.canvas.height));
-        
-        drawCropSelection();
+    /**
+     * Pointer position in source pixels, clamped to the image
+     */
+    function getPoint(e) {
+        const { canvas } = cropState;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left - canvas.clientLeft) * canvas.width / canvas.clientWidth;
+        const y = (e.clientY - rect.top - canvas.clientTop) * canvas.height / canvas.clientHeight;
+        return {
+            x: clamp(Math.round(x), 0, canvas.width),
+            y: clamp(Math.round(y), 0, canvas.height)
+        };
     }
 
-    function onMouseUp(e) {
-        if (cropState.isDragging) {
-            cropState.isDragging = false;
-            cropState.isDrawing = false;
-            
-            // Store final crop rectangle
-            const x = Math.min(cropState.startX, cropState.endX);
-            const y = Math.min(cropState.startY, cropState.endY);
-            const width = Math.abs(cropState.endX - cropState.startX);
-            const height = Math.abs(cropState.endY - cropState.startY);
-            
-            if (width > 5 && height > 5) {
-                cropState.cropRect = { x, y, width, height };
-                updateCropInfo(x, y, width, height);
+    /**
+     * Pointer events
+     */
+    function onPointerDown(e) {
+        if (e.button !== 0 || cropState.drag) return;
+        
+        const point = getPoint(e);
+        let anchor = point;
+        
+        // Grabbing a corner handle resizes from the opposite corner
+        const r = cropState.cropRect;
+        if (r) {
+            const reach = (e.pointerType === 'touch' ? 22 : 10) * getScale();
+            const right = Math.abs(point.x - r.x - r.width) <= Math.abs(point.x - r.x);
+            const bottom = Math.abs(point.y - r.y - r.height) <= Math.abs(point.y - r.y);
+            const cornerX = right ? r.x + r.width : r.x;
+            const cornerY = bottom ? r.y + r.height : r.y;
+            if (Math.abs(point.x - cornerX) <= reach && Math.abs(point.y - cornerY) <= reach) {
+                anchor = {
+                    x: right ? r.x : r.x + r.width,
+                    y: bottom ? r.y : r.y + r.height
+                };
             }
+        }
+        
+        cropState.drag = { id: e.pointerId, anchor, startX: e.clientX, startY: e.clientY, moved: false };
+        cropState.canvas.setPointerCapture(e.pointerId);
+    }
+
+    function onPointerMove(e) {
+        const drag = cropState.drag;
+        if (!drag || e.pointerId !== drag.id) return;
+        
+        // A plain click or tap keeps the current selection
+        if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 3) return;
+        drag.moved = true;
+        
+        setCropRect(rectFromPoints(drag.anchor, getPoint(e)));
+    }
+
+    function onPointerUp(e) {
+        if (cropState.drag && e.pointerId === cropState.drag.id) {
+            cropState.drag = null;
         }
     }
 
     /**
-     * Touch events for mobile
+     * Selection from a fixed anchor to a point, honouring the aspect lock and the image edges
      */
-    function onTouchStart(e) {
-        e.preventDefault();
-        const touch = e.touches[0];
-        const mouseEvent = new MouseEvent('mousedown', {
-            clientX: touch.clientX,
-            clientY: touch.clientY
-        });
-        onMouseDown(mouseEvent);
+    function rectFromPoints(anchor, point) {
+        const { canvas } = cropState;
+        // Grow away from the edge when the anchor sits on it
+        const right = anchor.x === 0 || (point.x >= anchor.x && anchor.x < canvas.width);
+        const bottom = anchor.y === 0 || (point.y >= anchor.y && anchor.y < canvas.height);
+        const size = fitSize(
+            Math.abs(point.x - anchor.x),
+            Math.abs(point.y - anchor.y),
+            right ? canvas.width - anchor.x : anchor.x,
+            bottom ? canvas.height - anchor.y : anchor.y
+        );
+        return {
+            x: right ? anchor.x : anchor.x - size.width,
+            y: bottom ? anchor.y : anchor.y - size.height,
+            width: size.width,
+            height: size.height
+        };
     }
 
-    function onTouchMove(e) {
-        e.preventDefault();
-        const touch = e.touches[0];
-        const mouseEvent = new MouseEvent('mousemove', {
-            clientX: touch.clientX,
-            clientY: touch.clientY
-        });
-        onMouseMove(mouseEvent);
+    /**
+     * Fit a size into the available room; with the aspect lock on, the larger side leads
+     */
+    function fitSize(width, height, maxWidth, maxHeight) {
+        const ratio = cropState.aspectRatio;
+        if (ratio) {
+            width = Math.min(Math.max(width, height * ratio), maxWidth, maxHeight * ratio);
+            height = width / ratio;
+        }
+        return {
+            width: clamp(Math.round(width), 1, maxWidth),
+            height: clamp(Math.round(height), 1, maxHeight)
+        };
     }
 
-    function onTouchEnd(e) {
-        e.preventDefault();
-        onMouseUp(e);
+    function setCropRect(rect) {
+        cropState.cropRect = rect;
+        draw();
+        updateCropInfo();
+        if (cropState.onChange) cropState.onChange(rect);
     }
 
     /**
      * Draw the image and crop selection
      */
-    function drawImage() {
-        const ctx = cropState.ctx;
-        ctx.clearRect(0, 0, cropState.canvas.width, cropState.canvas.height);
-        ctx.drawImage(cropState.image, 0, 0);
-    }
-
-    function drawCropSelection() {
-        const ctx = cropState.ctx;
-        const canvas = cropState.canvas;
+    function draw() {
+        const { ctx, canvas, cropRect } = cropState;
         
-        // Redraw image
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(cropState.image, 0, 0);
+        if (!cropRect) return;
         
-        // Draw selection rectangle
-        const x = Math.min(cropState.startX, cropState.endX);
-        const y = Math.min(cropState.startY, cropState.endY);
-        const width = Math.abs(cropState.endX - cropState.startX);
-        const height = Math.abs(cropState.endY - cropState.startY);
+        const { x, y, width, height } = cropRect;
+        const scale = getScale(); // keeps lines, handles and text readable on large images
         
-        if (width > 1 && height > 1) {
-            // Semi-transparent overlay
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-            ctx.fillRect(0, 0, canvas.width, y);
-            ctx.fillRect(0, y + height, canvas.width, canvas.height - y - height);
-            ctx.fillRect(0, y, x, height);
-            ctx.fillRect(x + width, y, canvas.width - x - width, height);
-            
-            // Border
-            ctx.strokeStyle = '#fff';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([5, 5]);
-            ctx.strokeRect(x, y, width, height);
-            ctx.setLineDash([]);
-            
-            // Corner handles
-            const handleSize = 8;
-            ctx.fillStyle = '#fff';
-            const corners = [
-                [x, y], [x + width, y],
-                [x, y + height], [x + width, y + height]
-            ];
-            for (const [cx, cy] of corners) {
-                ctx.fillRect(cx - handleSize/2, cy - handleSize/2, handleSize, handleSize);
+        // Semi-transparent overlay
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillRect(0, 0, canvas.width, y);
+        ctx.fillRect(0, y + height, canvas.width, canvas.height - y - height);
+        ctx.fillRect(0, y, x, height);
+        ctx.fillRect(x + width, y, canvas.width - x - width, height);
+        
+        // Grid (thirds)
+        if (cropState.showGrid) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.lineWidth = scale;
+            ctx.beginPath();
+            for (let i = 1; i < 3; i++) {
+                ctx.moveTo(x + width * i / 3, y);
+                ctx.lineTo(x + width * i / 3, y + height);
+                ctx.moveTo(x, y + height * i / 3);
+                ctx.lineTo(x + width, y + height * i / 3);
             }
-            
-            // Dimensions display
-            ctx.fillStyle = '#fff';
-            ctx.font = '14px sans-serif';
-            ctx.shadowColor = 'rgba(0,0,0,0.8)';
-            ctx.shadowBlur = 4;
-            ctx.fillText(`${Math.round(width)} × ${Math.round(height)}`, x + 10, y - 10);
-            ctx.shadowBlur = 0;
+            ctx.stroke();
         }
+        
+        // Border
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2 * scale;
+        ctx.setLineDash([5 * scale, 5 * scale]);
+        ctx.strokeRect(x, y, width, height);
+        ctx.setLineDash([]);
+        
+        // Corner handles
+        const handleSize = 8 * scale;
+        ctx.fillStyle = '#fff';
+        const corners = [
+            [x, y], [x + width, y],
+            [x, y + height], [x + width, y + height]
+        ];
+        for (const [cx, cy] of corners) {
+            ctx.fillRect(cx - handleSize/2, cy - handleSize/2, handleSize, handleSize);
+        }
+        
+        // Dimensions display
+        ctx.font = `${14 * scale}px sans-serif`;
+        ctx.shadowColor = 'rgba(0,0,0,0.8)';
+        ctx.shadowBlur = 4;
+        ctx.fillText(`${width} × ${height}`, x + 10 * scale, y > 26 * scale ? y - 10 * scale : y + 22 * scale);
+        ctx.shadowBlur = 0;
     }
 
     /**
      * Update crop info display
      */
-    function updateCropInfo(x, y, width, height) {
+    function updateCropInfo() {
         const infoEl = document.getElementById('cropInfo');
-        if (infoEl) {
-            infoEl.innerHTML = `
-                <strong>Crop Selection:</strong><br>
-                X: ${Math.round(x)}px &nbsp;|&nbsp; Y: ${Math.round(y)}px<br>
-                Width: ${Math.round(width)}px &nbsp;|&nbsp; Height: ${Math.round(height)}px<br>
-                Aspect Ratio: ${(width/height).toFixed(2)}
-            `;
+        if (!infoEl) return;
+        if (!cropState.cropRect) {
+            infoEl.textContent = 'Click and drag on the image to select the crop area.';
+            return;
         }
+        const { x, y, width, height } = cropState.cropRect;
+        infoEl.innerHTML = `
+            <strong>Crop Selection:</strong><br>
+            X: ${x}px &nbsp;|&nbsp; Y: ${y}px<br>
+            Width: ${width}px &nbsp;|&nbsp; Height: ${height}px<br>
+            Aspect Ratio: ${(width/height).toFixed(2)}
+        `;
     }
 
     /**
@@ -250,45 +259,53 @@ const CropEngine = (function() {
         }
         
         const { x, y, width, height } = cropState.cropRect;
-        const canvas = CanvasHelpers.cropImage(cropState.originalImage, x, y, width, height);
-        
-        return canvas;
+        return CanvasHelpers.cropImage(cropState.image, x, y, width, height);
     }
 
     /**
      * Reset crop
      */
     function resetCrop() {
-        cropState.cropRect = null;
-        cropState.isDragging = false;
-        cropState.isDrawing = false;
-        drawImage();
-        
-        const infoEl = document.getElementById('cropInfo');
-        if (infoEl) {
-            infoEl.innerHTML = 'No selection made. Click and drag on the image to select crop area.';
-        }
+        cropState.drag = null;
+        setCropRect(null);
     }
 
     /**
      * Get crop coordinates
      */
     function getCropCoordinates() {
-        if (!cropState.cropRect) return null;
         return cropState.cropRect;
     }
 
     /**
-     * Set crop from coordinates
+     * Set crop from coordinates, clamped to the image.
+     * With the aspect lock on, height follows width (or width follows height if heightLeads).
      */
-    function setCropFromCoordinates(x, y, width, height) {
-        cropState.startX = x;
-        cropState.startY = y;
-        cropState.endX = x + width;
-        cropState.endY = y + height;
-        cropState.cropRect = { x, y, width, height };
-        drawCropSelection();
-        updateCropInfo(x, y, width, height);
+    function setCropFromCoordinates(x, y, width, height, heightLeads) {
+        const { canvas, aspectRatio } = cropState;
+        x = clamp(Math.round(x), 0, canvas.width - 1);
+        y = clamp(Math.round(y), 0, canvas.height - 1);
+        if (aspectRatio) {
+            if (heightLeads) width = 0;
+            else height = 0;
+        }
+        setCropRect(Object.assign({ x, y }, fitSize(width, height, canvas.width - x, canvas.height - y)));
+    }
+
+    /**
+     * Lock the aspect ratio to the current selection (or to the image if nothing is selected)
+     */
+    function setAspectLock(locked) {
+        const { width, height } = cropState.cropRect || cropState.canvas;
+        cropState.aspectRatio = locked ? width / height : null;
+    }
+
+    /**
+     * Show or hide the grid inside the selection
+     */
+    function setGridVisible(visible) {
+        cropState.showGrid = visible;
+        if (cropState.image) draw();
     }
 
     // Public API
@@ -297,7 +314,9 @@ const CropEngine = (function() {
         executeCrop,
         resetCrop,
         getCropCoordinates,
-        setCropFromCoordinates
+        setCropFromCoordinates,
+        setAspectLock,
+        setGridVisible
     };
 
 })();

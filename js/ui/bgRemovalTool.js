@@ -10,6 +10,8 @@ const BgRemovalToolController = (function() {
     let currentFile = null;
     let originalImageEl = null;
     let processedBlob = null;
+    let isProcessing = false;
+    let needsRerun = false;
 
     function render() {
         const container = document.getElementById('toolContent');
@@ -165,6 +167,7 @@ const BgRemovalToolController = (function() {
         }
 
         currentFile = file;
+        processedBlob = null;
         const uploadArea = document.getElementById('bgUploadArea');
         const workspace = document.getElementById('bgWorkspace');
         const fileNameEl = document.getElementById('bgFileName');
@@ -185,6 +188,15 @@ const BgRemovalToolController = (function() {
     async function applyBackgroundRemoval() {
         if (!originalImageEl) return;
 
+        // One run at a time, then once more with the latest settings; otherwise a slow
+        // earlier run could finish last and replace the result
+        if (isProcessing) {
+            needsRerun = true;
+            return;
+        }
+        const downloadBtn = document.getElementById('btnDownloadTransparentPng');
+        if (!downloadBtn) return;
+
         const preset = document.getElementById('bgTargetPreset').value;
         const tolerance = parseInt(document.getElementById('bgToleranceSlider').value) || 35;
         let targetColor = [255, 255, 255];
@@ -199,6 +211,8 @@ const BgRemovalToolController = (function() {
             targetColor = [r, g, b];
         }
 
+        isProcessing = true;
+        downloadBtn.disabled = true;
         try {
             processedBlob = await BgRemovalEngine.removeBackground(originalImageEl, {
                 targetColor: targetColor,
@@ -208,10 +222,18 @@ const BgRemovalToolController = (function() {
 
             const previewImg = document.getElementById('bgOutputPreviewImg');
             if (previewImg) {
+                if (previewImg.src) URL.revokeObjectURL(previewImg.src);
                 previewImg.src = URL.createObjectURL(processedBlob);
             }
         } catch (err) {
             console.error('Background removal failed:', err);
+        }
+
+        isProcessing = false;
+        downloadBtn.disabled = false;
+        if (needsRerun) {
+            needsRerun = false;
+            applyBackgroundRemoval();
         }
     }
 

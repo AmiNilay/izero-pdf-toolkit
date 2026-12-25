@@ -203,9 +203,14 @@ const WatermarkToolController = (function() {
         
         const spacing = Math.max(40, (parseInt(size) || 60) * 4);
         const diagonal = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
-        for (let x = -diagonal; x < diagonal; x += spacing) {
-            for (let y = -diagonal; y < diagonal; y += spacing) {
-                ctx.fillText(text, x, y);
+        // Columns are at least one text width apart so that long text does not overlap itself
+        const spacingX = Math.max(spacing, ctx.measureText(text).width + (parseInt(size) || 60));
+        const cols = Math.ceil(diagonal / spacingX);
+        const rows = Math.ceil(diagonal / spacing);
+        // Tile outwards from the centre, so that even a small image gets a mark
+        for (let col = -cols; col <= cols; col++) {
+            for (let row = -rows; row <= rows; row++) {
+                ctx.fillText(text, col * spacingX, row * spacing);
             }
         }
         
