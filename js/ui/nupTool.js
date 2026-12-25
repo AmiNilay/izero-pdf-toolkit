@@ -15,6 +15,7 @@ function renderNupTool() {
     let currentFile = null;
     let pageCount = 0;
     let imposedPdfBytes = null;
+    let inputVersion = 0; // Changes with the file and settings, so late results can be recognised
 
     container.innerHTML = `
         <div class="tool-workspace">
@@ -143,6 +144,13 @@ function renderNupTool() {
     const resultSummaryText = document.getElementById('resultSummaryText');
     const downloadBtn = document.getElementById('downloadNupBtn');
 
+    /** The imposed PDF no longer matches what is on screen */
+    function clearResult() {
+        inputVersion++;
+        imposedPdfBytes = null;
+        resultPanel.style.display = 'none';
+    }
+
     backBtn.addEventListener('click', () => {
         if (typeof Router !== 'undefined') Router.navigate('home');
     });
@@ -175,11 +183,10 @@ function renderNupTool() {
 
     changeFileBtn.addEventListener('click', () => {
         currentFile = null;
-        imposedPdfBytes = null;
+        clearResult();
         fileInput.value = '';
         panel.style.display = 'none';
         dropzone.style.display = 'block';
-        resultPanel.style.display = 'none';
     });
 
     function updateYieldBadge() {
@@ -196,28 +203,38 @@ function renderNupTool() {
         updateYieldBadge();
     });
 
+    [nupSelect, orientationSelect, paperSizeSelect, drawBordersCheckbox].forEach(input => {
+        input.addEventListener('change', clearResult);
+    });
+
     async function handleFileSelect(file) {
         if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
             alert('Please select a valid PDF document.');
             return;
         }
 
-        currentFile = file;
-        document.getElementById('pdfFileName').textContent = file.name;
-
+        clearResult();
+        const version = inputVersion;
         try {
             const buf = await file.arrayBuffer();
             const doc = await PdfLoader.load(buf);
-            pageCount = doc.getPageCount();
-            document.getElementById('pdfFileSummary').textContent = `${pageCount} pages detected`;
-            updateYieldBadge();
-        } catch (e) {
-            pageCount = 1;
+            const pages = doc.getPageCount();
+            if (version !== inputVersion || !panel.isConnected) return;
+            pageCount = pages;
+        } catch (err) {
+            if (version !== inputVersion || !panel.isConnected) return;
+            console.error('N-Up error:', err);
+            fileInput.value = '';
+            alert('Could not open this PDF: ' + err.message);
+            return;
         }
 
+        currentFile = file;
+        document.getElementById('pdfFileName').textContent = file.name;
+        document.getElementById('pdfFileSummary').textContent = `${pageCount} pages detected`;
+        updateYieldBadge();
         dropzone.style.display = 'none';
         panel.style.display = 'block';
-        resultPanel.style.display = 'none';
     }
 
     startBtn.addEventListener('click', async () => {
@@ -225,7 +242,9 @@ function renderNupTool() {
 
         startBtn.disabled = true;
         progressContainer.style.display = 'block';
-        resultPanel.style.display = 'none';
+        clearResult();
+        const version = inputVersion;
+        let lost = { annotations: 0, links: 0 };
 
         const nup = parseInt(nupSelect.value, 10);
         const orientation = orientationSelect.value;
@@ -233,11 +252,12 @@ function renderNupTool() {
         const drawBorders = drawBordersCheckbox.checked;
 
         try {
-            imposedPdfBytes = await NupEngine.imposePdf(currentFile, {
+            const bytes = await NupEngine.imposePdf(currentFile, {
                 nup: nup,
                 orientation: orientation,
                 paperSize: paperSize,
                 drawBorders: drawBorders,
+                onLost: (counts) => { lost = counts; },
                 onProgress: (current, total, statusText) => {
                     const pct = Math.round((current / total) * 100);
                     progressBar.style.width = pct + '%';
@@ -246,13 +266,24 @@ function renderNupTool() {
                 }
             });
 
+            if (!panel.isConnected) return;
+            if (version !== inputVersion) {
+                if (currentFile) showToast('info', 'File or settings changed. Generate again.');
+                return;
+            }
+
+            imposedPdfBytes = bytes;
             const sheets = Math.ceil(pageCount / nup);
-            resultSummaryText.textContent = `Generated ${sheets} sheet${sheets === 1 ? '' : 's'} (${nup}-Up) ready for printing.`;
+            let summary = `Generated ${sheets} sheet${sheets === 1 ? '' : 's'} (${nup}-Up) ready for printing.`;
+            if (lost.annotations) summary += ` Comments or form fields that could not be drawn: ${lost.annotations}.`;
+            if (lost.links) summary += ' Links are no longer clickable.';
+            resultSummaryText.textContent = summary;
             resultPanel.style.display = 'flex';
             if (typeof window.incrementFileCount === 'function') {
                 window.incrementFileCount();
             }
         } catch (err) {
+            if (!panel.isConnected) return;
             console.error('N-Up error:', err);
             alert('Error generating imposed PDF: ' + err.message);
         } finally {
