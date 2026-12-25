@@ -73,6 +73,15 @@ const MetadataToolController = (function() {
                             <div style="margin-top: 16px; padding: 12px; background: var(--dp-color-ground); border: 1px solid var(--dp-color-ink); font-family: monospace; font-size: 12px;">
                                 <div id="metaCreationDate">Creation Date: —</div>
                                 <div id="metaModDate" style="margin-top: 4px;">Modification Date: —</div>
+                                <div id="metaHiddenData" style="margin-top: 4px; white-space: pre-line; overflow-wrap: anywhere;"></div>
+                            </div>
+
+                            <div class="cache-privacy-note" style="margin-top: 16px;">
+                                <span class="material-symbols-outlined">info</span>
+                                <div>
+                                    <strong>What gets removed:</strong> document fields, dates, XMP metadata, and the EXIF, GPS and other hidden data inside photos. Photo quality does not change.<br>
+                                    <strong>What stays:</strong> page content, form entries, attached files, and the names and dates on comments and signatures.
+                                </div>
                             </div>
                         </div>
 
@@ -133,8 +142,8 @@ const MetadataToolController = (function() {
                         <div class="result-card success">
                             <span class="material-symbols-outlined">verified_user</span>
                             <div>
-                                <strong>Metadata Successfully Scrubbed!</strong>
-                                <p id="metaResultDetails">All identifiable tracking tags and timestamps have been purged.</p>
+                                <strong id="metaResultTitle">Metadata Successfully Scrubbed!</strong>
+                                <p id="metaResultDetails"></p>
                             </div>
                         </div>
                         <div class="result-actions">
@@ -238,9 +247,12 @@ const MetadataToolController = (function() {
     }
 
     async function inspectPdf(file) {
+        const visit = document.getElementById('metaWorkspace');
         try {
             const buffer = await file.arrayBuffer();
-            originalMetadata = await MetadataEngine.readPdfMetadata(buffer);
+            const metadata = await MetadataEngine.readPdfMetadata(buffer);
+            if (!visit.isConnected) return;
+            originalMetadata = metadata;
 
             document.getElementById('metaInputTitle').value = originalMetadata.title;
             document.getElementById('metaInputAuthor').value = originalMetadata.author;
@@ -256,11 +268,64 @@ const MetadataToolController = (function() {
 
             if (creationEl) creationEl.textContent = 'Embedded Creation Date: ' + (originalMetadata.creationDate || 'Not specified');
             if (modEl) modEl.textContent = 'Embedded Modification Date: ' + (originalMetadata.modificationDate || 'Not specified');
+            showHiddenData(originalMetadata);
 
         } catch (err) {
+            if (!visit.isConnected) return;
             console.error('Failed to read PDF metadata:', err);
             if (typeof showToast === 'function') showToast('error', 'Error inspecting PDF: ' + err.message);
         }
+    }
+
+    /** Lists metadata that the document fields do not show: XMP values and data inside photos */
+    function showHiddenData(metadata) {
+        const labels = {
+            title: 'Title', author: 'Author', subject: 'Subject', keywords: 'Keywords',
+            creator: 'Creator', producer: 'Producer',
+            creationDate: 'Creation Date', modificationDate: 'Modification Date'
+        };
+        const lines = [];
+        const { xmp, photos } = metadata;
+
+        if (xmp) {
+            lines.push('Hidden XMP metadata: found');
+            Object.keys(labels).forEach(key => {
+                const input = document.getElementById('metaInput' + labels[key]);
+                if (!xmp[key]) return;
+                lines.push('- XMP ' + labels[key] + ': ' + xmp[key].slice(0, 200));
+                if (input && !metadata[key]) input.placeholder = '(See XMP below)';
+            });
+        }
+        if (photos.cleaned) {
+            lines.push('Photos with hidden data (EXIF, XMP, comments): ' + photos.cleaned +
+                (photos.withGps ? ', ' + photos.withGps + ' with GPS location' : ''));
+        }
+        if (photos.unchecked) lines.push('Photos that could not be checked: ' + photos.unchecked);
+
+        const hiddenEl = document.getElementById('metaHiddenData');
+        if (hiddenEl) hiddenEl.textContent = lines.join('\n');
+    }
+
+    /** Describes what a scrub removed and, as plainly, what it did not */
+    function describePdfScrub(report, isCustom) {
+        const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+        let text = isCustom
+            ? 'Your custom fields were applied. All other document fields, dates and XMP metadata were removed.'
+            : 'Document fields, dates and XMP metadata were removed.';
+
+        if (report.cleaned) {
+            text += ' Hidden data was removed from ' + count(report.cleaned, 'photo', 'photos') +
+                (report.withGps ? ' (' + report.withGps + ' with GPS location)' : '') + '.';
+        }
+        if (report.unchecked) {
+            text += ' WARNING: ' + count(report.unchecked, 'photo', 'photos') +
+                ' could not be checked and may still contain EXIF or GPS data.';
+        }
+        const kept = [];
+        if (report.attachments) kept.push(count(report.attachments, 'attached file', 'attached files'));
+        if (report.namedComments) kept.push('the names on ' + count(report.namedComments, 'comment', 'comments'));
+        if (kept.length) text += ' Not removed: ' + kept.join(' and ') + '.';
+        return text;
     }
 
     function inspectImage(file) {
@@ -273,30 +338,39 @@ const MetadataToolController = (function() {
     async function executePdfScrub(customMetadata = null) {
         if (!currentFile) return;
 
+        const visit = document.getElementById('metaWorkspace');
+        const file = currentFile;
         const progress = document.getElementById('metaProgress');
         const progressBar = document.getElementById('metaProgressBar');
 
+        document.getElementById('metaResultSection').style.display = 'none';
         if (progress) progress.style.display = 'block';
         if (progressBar) progressBar.style.width = '45%';
 
         try {
-            const buffer = await currentFile.arrayBuffer();
+            const buffer = await file.arrayBuffer();
             if (progressBar) progressBar.style.width = '80%';
 
-            const scrubbedBytes = await MetadataEngine.scrubPdfMetadata(buffer, customMetadata);
+            const { bytes, report } = await MetadataEngine.scrubPdfWithReport(buffer, customMetadata);
+            if (!visit.isConnected) return;
             if (progressBar) progressBar.style.width = '100%';
 
-            cleanedBlob = new Blob([scrubbedBytes], { type: 'application/pdf' });
-            const outName = currentFile.name.replace(/\.[^/.]+$/, '') + '-anonymized.pdf';
+            cleanedBlob = new Blob([bytes], { type: 'application/pdf' });
+            const outName = file.name.replace(/\.[^/.]+$/, '') + '-anonymized.pdf';
 
-            showResult(cleanedBlob, outName, customMetadata ? 'Custom metadata applied & timestamps neutralized.' : 'All metadata fields and timestamps wiped clean.');
+            showResult(cleanedBlob, outName, describePdfScrub(report, !!customMetadata),
+                report.unchecked ? 'Metadata Scrubbed, But Some Photos Were Not Checked' : undefined);
 
             // Trigger immediate download
             saveAs(cleanedBlob, outName);
             if (typeof incrementFileCount === 'function') incrementFileCount();
-            if (typeof showToast === 'function') showToast('success', 'PDF metadata scrubbed successfully!');
+            if (typeof showToast === 'function') {
+                if (report.unchecked) showToast('warning', 'Metadata scrubbed, but some photos could not be checked.');
+                else showToast('success', 'PDF metadata scrubbed successfully!');
+            }
 
         } catch (err) {
+            if (!visit.isConnected) return;
             console.error('Scrubbing failed:', err);
             if (typeof showToast === 'function') showToast('error', 'Scrubbing failed: ' + err.message);
         } finally {
@@ -309,6 +383,7 @@ const MetadataToolController = (function() {
     async function executeImageScrub() {
         if (!currentFile) return;
 
+        const visit = document.getElementById('metaWorkspace');
         const progress = document.getElementById('metaProgress');
         const progressBar = document.getElementById('metaProgressBar');
 
@@ -317,7 +392,9 @@ const MetadataToolController = (function() {
 
         try {
             const format = currentFile.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
-            cleanedBlob = await MetadataEngine.scrubImageMetadata(currentFile, format, 0.95);
+            const blob = await MetadataEngine.scrubImageMetadata(currentFile, format, 0.95);
+            if (!visit.isConnected) return;
+            cleanedBlob = blob;
             if (progressBar) progressBar.style.width = '100%';
 
             const ext = format === 'image/jpeg' ? '.jpg' : '.png';
@@ -330,6 +407,7 @@ const MetadataToolController = (function() {
             if (typeof showToast === 'function') showToast('success', 'EXIF & GPS metadata stripped successfully!');
 
         } catch (err) {
+            if (!visit.isConnected) return;
             console.error('Image EXIF scrub failed:', err);
             if (typeof showToast === 'function') showToast('error', 'Failed: ' + err.message);
         } finally {
@@ -339,11 +417,12 @@ const MetadataToolController = (function() {
         }
     }
 
-    function showResult(blob, filename, detailsText) {
+    function showResult(blob, filename, detailsText, title = 'Metadata Successfully Scrubbed!') {
         const resultSection = document.getElementById('metaResultSection');
         const downloadBtn = document.getElementById('btnDownloadScrubbed');
         const detailsEl = document.getElementById('metaResultDetails');
 
+        document.getElementById('metaResultTitle').textContent = title;
         if (detailsEl) {
             detailsEl.textContent = detailsText + ' (' + FileHelpers.formatFileSize(blob.size) + ')';
         }
