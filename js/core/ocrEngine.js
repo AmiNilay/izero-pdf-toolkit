@@ -8,13 +8,14 @@ const OcrEngine = (function() {
 
     let worker = null;
     let currentLanguage = null;
+    let reportProgress = null;     // Progress callback of the run the worker is busy with
+    let queue = Promise.resolve(); // The worker is shared, so runs take turns
 
     /**
      * Initializes or reuses the Tesseract worker
      * @param {string} lang Language code (e.g. 'eng')
-     * @param {Function} onProgress Progress callback ({ status, progress })
      */
-    async function getWorker(lang = 'eng', onProgress = null) {
+    async function getWorker(lang = 'eng') {
         if (typeof Tesseract === 'undefined') {
             throw new Error('Tesseract.js OCR library is not loaded');
         }
@@ -28,12 +29,17 @@ const OcrEngine = (function() {
             worker = null;
         }
 
-        worker = await Tesseract.createWorker(lang, 1, {
-            logger: (m) => {
-                if (typeof onProgress === 'function') {
-                    onProgress(m);
-                }
-            }
+        // The logger outlives this run, so it looks up whose turn it is.
+        // Without errorHandler, a failed language download would never settle createWorker.
+        worker = await new Promise((resolve, reject) => {
+            Tesseract.createWorker(lang, 1, {
+                logger: (m) => {
+                    if (typeof reportProgress === 'function') {
+                        reportProgress(m);
+                    }
+                },
+                errorHandler: reject
+            }).then(resolve, reject);
         });
 
         currentLanguage = lang;
@@ -47,16 +53,25 @@ const OcrEngine = (function() {
      * @param {Function} onProgress
      * @returns {Promise<Object>} Recognized text, confidence, words, and lines
      */
-    async function recognizeImage(imageSource, lang = 'eng', onProgress = null) {
-        const ocrWorker = await getWorker(lang, onProgress);
-        const result = await ocrWorker.recognize(imageSource);
-        
-        return {
-            text: result.data.text || '',
-            confidence: Math.round(result.data.confidence || 0),
-            lines: result.data.lines || [],
-            words: result.data.words || []
-        };
+    function recognizeImage(imageSource, lang = 'eng', onProgress = null) {
+        const run = queue.then(async () => {
+            reportProgress = onProgress;
+            try {
+                const ocrWorker = await getWorker(lang);
+                const result = await ocrWorker.recognize(imageSource);
+
+                return {
+                    text: result.data.text || '',
+                    confidence: Math.round(result.data.confidence || 0),
+                    lines: result.data.lines || [],
+                    words: result.data.words || []
+                };
+            } finally {
+                reportProgress = null;
+            }
+        });
+        queue = run.catch(() => {}); // A failed run must not stop the next one
+        return run;
     }
 
     /**
