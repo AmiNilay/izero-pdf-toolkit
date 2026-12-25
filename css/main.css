@@ -1849,3 +1849,19 @@ span.tool-badge-new,
         transition: none !important;
     }
 }
+
+/* Settings must not be wider than a phone screen */
+@media (max-width: 700px) {
+    #toolContent .settings-group > *,
+    #toolContent .settings-group label {
+        min-width: 0;
+        max-width: 100%;
+        flex-wrap: wrap;
+    }
+
+    #toolContent .settings-group select,
+    #toolContent .settings-group input {
+        min-width: 0;
+        max-width: 100%;
+    }
+}

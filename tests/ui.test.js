@@ -22,11 +22,12 @@ test('every tool opens without errors and fits a phone', async () => {
             return {
                 route: Router.getCurrentRoute(),
                 length: document.getElementById('toolContent').textContent.trim().length,
-                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                widest: [...document.querySelectorAll('#toolContent *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).slice(-3).map(e => e.tagName + '#' + e.id + '.' + e.className).join(' ')
             };
         }, tool);
         if (state.route !== tool || state.length < 20) problems.push(`${tool}: did not open`);
-        if (state.overflow > 0) problems.push(`${tool}: ${state.overflow}px wider than the screen`);
+        if (state.overflow > 0) problems.push(`${tool}: ${state.overflow}px wider than the screen (${state.widest})`);
     }
     assert.deepEqual(problems.concat(page.errors), []);
 });
