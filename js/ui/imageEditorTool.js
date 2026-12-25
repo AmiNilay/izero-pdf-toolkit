@@ -269,13 +269,6 @@ const ImageEditorToolController = (function() {
             // Draw image
             cropCtx.drawImage(canvas, x, y, size, size, 0, 0, size, size);
 
-            // Add border
-            cropCtx.strokeStyle = '#1a73e8';
-            cropCtx.lineWidth = 3;
-            cropCtx.beginPath();
-            cropCtx.arc(size/2, size/2, size/2 - 1, 0, Math.PI * 2);
-            cropCtx.stroke();
-
         } else if (type === 'round') {
             // Round corners
             var radius = Math.min(parseInt(document.getElementById('cornerRadius').value, 10), size / 2);
