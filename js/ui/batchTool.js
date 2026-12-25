@@ -117,12 +117,13 @@ function renderBatchTool() {
                     <!-- Result Panel -->
                     <div id="batchResultPanel" style="display: none; margin-top: 24px; padding: 16px; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                         <div>
-                            <span style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #16a34a; display: block;">✔ Batch Finished</span>
+                            <span id="batchResultTitle" style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #16a34a; display: block;">✔ Batch Finished</span>
                             <span id="batchResultDesc" style="font-size: 13px; opacity: 0.85;">All files processed successfully.</span>
                         </div>
                         <button class="btn btn-primary" id="downloadZipBtn" style="display: none;">
                             <span class="material-symbols-outlined">download</span> Download Processed ZIP
                         </button>
+                        <ul id="batchResultIssues" style="display: none; flex-basis: 100%; max-height: 220px; overflow-y: auto; margin: 0; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere;"></ul>
                     </div>
                 </div>
             </div>
@@ -146,6 +147,8 @@ function renderBatchTool() {
     const progressStatus = document.getElementById('batchProgressStatus');
     const progressPercent = document.getElementById('batchProgressPercent');
     const resultPanel = document.getElementById('batchResultPanel');
+    const resultTitle = document.getElementById('batchResultTitle');
+    const resultIssues = document.getElementById('batchResultIssues');
     const resultDesc = document.getElementById('batchResultDesc');
     const downloadZipBtn = document.getElementById('downloadZipBtn');
 
@@ -205,14 +208,17 @@ function renderBatchTool() {
     }
 
     function renderScannedFiles() {
-        if (scannedFiles.length === 0) {
+        const supportedCount = scannedFiles.filter(f => BatchEngine.isSupportedFile(f.name)).length;
+        const unsupportedCount = scannedFiles.length - supportedCount;
+        if (supportedCount === 0) {
             alert('No supported PDF or image files found in the selected folder.');
             return;
         }
 
         dropzone.style.display = 'none';
         panel.style.display = 'block';
-        countSummary.textContent = `${scannedFiles.length} file(s) ready for batch processing`;
+        countSummary.textContent = `${supportedCount} file(s) ready for batch processing` +
+            (unsupportedCount > 0 ? `, ${unsupportedCount} unsupported file(s) will be skipped` : '');
 
         filesTable.innerHTML = scannedFiles.map(f => `
             <tr style="border-bottom: 1px solid #e0e0e0;">
@@ -221,6 +227,41 @@ function renderBatchTool() {
                 <td style="padding: 6px 12px; font-family: monospace; font-size: 11px;">${f.name.split('.').pop().toUpperCase()}</td>
             </tr>
         `).join('');
+    }
+
+    function renderBatchResult(result) {
+        const { succeeded, failed, skipped } = result;
+
+        if (succeeded === 0) {
+            resultTitle.textContent = '✖ No Files Processed';
+            resultTitle.style.color = '#dc2626';
+        } else if (failed > 0) {
+            resultTitle.textContent = '⚠ Batch Finished With Errors';
+            resultTitle.style.color = '#b45309';
+        } else {
+            resultTitle.textContent = '✔ Batch Finished';
+            resultTitle.style.color = '#16a34a';
+        }
+
+        let destination = 'Nothing was saved.';
+        if (result.savedInPlace) {
+            destination = 'Processed files were saved to the "iZero_Optimized" subfolder in your directory.';
+        } else if (result.zipBlob) {
+            destination = 'Processed files are ready in the ZIP package.';
+        }
+        resultDesc.textContent = `${succeeded} succeeded, ${failed} failed, ${skipped} skipped. ${destination}`;
+        downloadZipBtn.style.display = result.zipBlob ? 'inline-block' : 'none';
+
+        // Failures first, then skipped files
+        const issues = result.results.filter(r => r.status === 'error')
+            .concat(result.results.filter(r => r.status === 'skipped'));
+        resultIssues.replaceChildren(...issues.map(r => {
+            const li = document.createElement('li');
+            li.textContent = `${r.status === 'error' ? 'Failed' : 'Skipped'}: ${r.name} (${r.error})`;
+            return li;
+        }));
+        resultIssues.style.display = issues.length > 0 ? 'block' : 'none';
+        resultPanel.style.display = 'flex';
     }
 
     startBtn.addEventListener('click', async () => {
@@ -242,17 +283,10 @@ function renderBatchTool() {
                 progressStatus.textContent = status;
             });
 
-            resultPanel.style.display = 'flex';
-            if (batchResult.savedInPlace) {
-                resultDesc.textContent = `Successfully saved ${batchResult.results.length} files directly into the "iZero_Optimized" subfolder in your directory.`;
-                downloadZipBtn.style.display = 'none';
-            } else if (batchResult.zipBlob) {
-                resultDesc.textContent = `Batch completed! ${batchResult.results.length} files ready in ZIP package.`;
-                downloadZipBtn.style.display = 'inline-block';
-            }
+            renderBatchResult(batchResult);
 
             if (typeof window.incrementFileCount === 'function') {
-                for (let i = 0; i < batchResult.results.length; i++) {
+                for (let i = 0; i < batchResult.succeeded; i++) {
                     window.incrementFileCount();
                 }
             }
