@@ -122,18 +122,6 @@
             registerServiceWorker();
         }
         
-        // Initialize Live Clock
-        initLiveClock();
-        
-        // Initialize Stats
-        initStats(cacheEnabled);
-        
-        // Initialize New Feature Badges (10-day automatic lifecycle)
-        initNewFeatureBadges();
-        
-        // Initialize Tool Cards
-        initToolCards();
-
         // Initialize Universal Click-to-Browse on all upload zones
         initUploadAreas();
         
@@ -143,92 +131,58 @@
         // Log System Info
         logSystemInfo();
         
-        // Update page title
-        document.title = APP.name + ' - ' + APP.tagline;
-        
         console.log('Cache enabled: ' + cacheEnabled);
     }
 
     // ============================================
     // UNIVERSAL CLICK-TO-BROWSE UPLOAD AREAS
     // ============================================
+    // This is the only place that opens a picker for an upload zone. It runs in the
+    // capture phase and stops the click there, because many tools also have their own
+    // click handlers on the zone and its button, and each would open another picker.
     function initUploadAreas() {
         let lastUploadTriggerTime = 0;
+        let isOpening = false;
 
         document.addEventListener('click', function(e) {
             const dropzone = e.target.closest('.upload-area, .upload-dropzone');
-            if (!dropzone) return;
+            if (!dropzone || isOpening) return;
 
-            // Do not intercept if user clicked interactive buttons/inputs inside (like remove file, actions, selects)
+            // Do not intercept if user clicked interactive elements inside (like remove file, actions, selects)
             if (e.target.closest('a, select, textarea, input:not([type="file"]), .remove-file-btn, .file-item, .btn-action')) {
                 return;
             }
 
             const fileInput = dropzone.querySelector('input[type="file"]');
-            if (!fileInput || e.target === fileInput) return;
+            if (!fileInput) return;
+
+            e.stopPropagation();
+
+            // A click on the input itself (e.g. input.click() in a tool) already opens its picker
+            if (e.target.matches('input[type="file"]')) return;
 
             // Debounce to prevent multiple dialog triggers
             const now = Date.now();
             if (now - lastUploadTriggerTime < 350) return;
             lastUploadTriggerTime = now;
 
-            fileInput.click();
-        });
+            isOpening = true;
+            try {
+                // Folder zones have a button that prefers the directory picker over the input
+                const folderBtn = fileInput.webkitdirectory && dropzone.querySelector('button');
+                if (folderBtn) {
+                    folderBtn.dispatchEvent(new MouseEvent('click', { cancelable: true }));
+                } else {
+                    fileInput.click();
+                }
+            } finally {
+                isOpening = false;
+            }
+        }, true);
     }
 
-    // ============================================
-    // LIVE CLOCK
-    // ============================================
-    function initLiveClock() {
-        const clockDisplay = document.getElementById('clockDisplay');
-        if (!clockDisplay) return;
-        
-        function updateClock() {
-            const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            const seconds = String(now.getSeconds()).padStart(2, '0');
-            clockDisplay.textContent = hours + ':' + minutes + ':' + seconds;
-        }
-        
-        updateClock();
-        setInterval(updateClock, 1000);
-    }
-
-    // ============================================
-    // STATS SYSTEM
-    // ============================================
-    function initStats(cacheEnabled) {
-        const visitCountEl = document.getElementById('visitCount');
-        const fileCountEl = document.getElementById('fileCount');
-        
-        if (!visitCountEl || !fileCountEl) return;
-        
-        if (cacheEnabled) {
-            let visits = parseInt(localStorage.getItem('izero-pdf-visits')) || 0;
-            visits++;
-            localStorage.setItem('izero-pdf-visits', visits);
-            visitCountEl.textContent = visits;
-            
-            let files = parseInt(localStorage.getItem('izero-pdf-files-converted')) || 0;
-            fileCountEl.textContent = files;
-            
-            document.addEventListener('fileConverted', function(e) {
-                const count = parseInt(localStorage.getItem('izero-pdf-files-converted')) || 0;
-                const newCount = count + 1;
-                localStorage.setItem('izero-pdf-files-converted', newCount);
-                fileCountEl.textContent = newCount;
-            });
-        } else {
-            visitCountEl.textContent = '—';
-            fileCountEl.textContent = '—';
-        }
-    }
-
-    window.incrementFileCount = function() {
-        const event = new CustomEvent('fileConverted');
-        document.dispatchEvent(event);
-    };
+    // Tools call this after each conversion. Nothing displays a count any more, so it does nothing.
+    window.incrementFileCount = function() {};
 
     // ============================================
     // REGISTER SERVICE WORKER - FIXED!
@@ -260,85 +214,6 @@
                     // Don't redirect on failure - just log it
                 });
         }
-    }
-
-    // ============================================
-    // NEW FEATURE BADGE LIFECYCLE (10-DAY AUTOMATION)
-    // ============================================
-    const NEW_FEATURE_DAYS = 10;
-    const FEATURE_RELEASE_DATES = {
-        'sign-pdf': '2026-11-08',
-        'metadata-scrubber': '2026-11-08',
-        'ocr-pdf': '2026-11-08',
-        'redact-pdf': '2026-11-08',
-        'remove-bg': '2026-11-08',
-        'image-editor': '2026-11-08',
-        'grayscale-pdf': '2026-11-08',
-        'flatten-pdf': '2026-11-08',
-        'pdf-to-docx': '2026-11-08',
-        'nup-pdf': '2026-11-08',
-        'compare-pdf': '2026-11-08',
-        'batch-folder': '2026-11-08'
-    };
-
-    function initNewFeatureBadges() {
-        const now = new Date();
-        const cards = document.querySelectorAll('.tool-card[data-tool]');
-        
-        cards.forEach(function(card) {
-            const tool = card.dataset.tool;
-            const releaseDateStr = card.dataset.added || FEATURE_RELEASE_DATES[tool];
-            let existingBadge = card.querySelector('.tool-badge-new');
-            
-            if (!releaseDateStr) {
-                if (existingBadge) existingBadge.remove();
-                return;
-            }
-            
-            const releaseDate = new Date(releaseDateStr + 'T00:00:00');
-            if (isNaN(releaseDate.getTime())) return;
-            
-            // Calculate elapsed days
-            const elapsedDays = (now.getTime() - releaseDate.getTime()) / (1000 * 60 * 60 * 24);
-            
-            if (elapsedDays >= 0 && elapsedDays < NEW_FEATURE_DAYS) {
-                // Feature is new (within 10-day window) -> ensure green badge is present
-                if (!existingBadge) {
-                    const inner = card.querySelector('.tool-card-inner') || card;
-                    const badge = document.createElement('span');
-                    badge.className = 'tool-badge tool-badge-new';
-                    badge.textContent = '★ New';
-                    badge.style.setProperty('background-color', '#16a34a', 'important');
-                    badge.style.setProperty('color', '#ffffff', 'important');
-                    inner.insertBefore(badge, inner.firstChild);
-                } else {
-                    existingBadge.style.setProperty('background-color', '#16a34a', 'important');
-                    existingBadge.style.setProperty('color', '#ffffff', 'important');
-                }
-            } else {
-                // Feature is 10+ days old -> automatically remove badge from DOM
-                if (existingBadge) {
-                    existingBadge.remove();
-                }
-            }
-        });
-    }
-
-    window.initNewFeatureBadges = initNewFeatureBadges;
-
-    // ============================================
-    // TOOL CARDS
-    // ============================================
-    function initToolCards() {
-        const cards = document.querySelectorAll('.tool-card[data-tool]');
-        cards.forEach(function(card) {
-            card.addEventListener('click', function() {
-                const tool = this.dataset.tool;
-                if (tool && typeof Router !== 'undefined') {
-                    Router.navigate(tool);
-                }
-            });
-        });
     }
 
     // ============================================
