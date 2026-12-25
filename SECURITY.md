@@ -6,19 +6,18 @@ iZeroPDF takes user privacy, client-side data isolation, and software security v
 
 | Version | Supported |
 |---------|-----------|
-| 2.1.x   | :white_check_mark: Supported (Current - Swiss Minimalist) |
-| 2.0.x   | :white_check_mark: Supported |
-| < 2.0   | :x: Unsupported |
+| 2.7.x   | :white_check_mark: Supported (current) |
+| < 2.7   | :x: Unsupported. The live site always has the newest version |
 
 ---
 
 ## Core Security & Privacy Guarantees
 
-1. **100% Client-Side Processing**: All PDF, image, and data manipulation occurs strictly within your browser's local sandbox memory using client-side JavaScript (`pdf-lib-with-encrypt`, `pdf.js`, `jspdf`, `JSZip`, Canvas API).
-2. **Zero Uploads & Network Isolation**: Your files never leave your device. No document, image, or intermediate buffer is ever transmitted over the network or saved to any remote server.
+1. **Client-Side Processing**: All PDF, image, and data manipulation occurs strictly within your browser's local sandbox memory using client-side JavaScript (`pdf-lib-with-encrypt`, `pdf.js`, `jspdf`, `JSZip`, Canvas API).
+2. **Zero Uploads**: Your files never leave your device. The libraries, and the language files for OCR, are downloaded from public networks (cdnjs, jsDelivr). No document, image, or intermediate buffer is ever transmitted over the network or saved to any remote server.
 3. **No Tracking or Third-Party Analytics**: iZeroPDF contains zero analytics trackers, telemetry libraries, advertising beacons, or third-party cookies.
 4. **Input Sanitization**: User file names and metadata are strictly sanitized and HTML-entity escaped (`FileHelpers.escapeHtml()`) prior to DOM insertion, mitigating client-side DOM XSS.
-5. **Secure Local Caching**: Offline storage and conversion history are opt-in and controlled via explicit user consent. No sensitive file contents are stored in permanent cache.
+5. **Secure Local Caching**: The offline copy of the site is opt-in. Your files are never part of it, and there is no history of what you convert.
 
 ---
 

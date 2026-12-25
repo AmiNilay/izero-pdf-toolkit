@@ -9,7 +9,7 @@ All notable changes to iZeroPDF are listed in this file.
 - **Compress PDF**: a warning before you compress a PDF with a digital signature, because the signature becomes invalid.
 
 ### Fixed
-- **Merge PDF**: keeps bookmarks, and form fields can still be filled in.
+- **Merge PDF**: keeps bookmarks, form fields can still be filled in, and links inside a PDF still jump to the right page.
 - **OCR**: shows progress for every file, not only the first one.
 - **Image Editor**: circle crops no longer have a blue ring.
 
