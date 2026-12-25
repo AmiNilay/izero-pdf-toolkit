@@ -250,13 +250,9 @@ const RedactToolController = (function() {
             const buffer = await file.arrayBuffer();
             if (session !== sessionId) return;
             loadingTask = pdfjsLib.getDocument({ data: buffer });
-            const doc = await loadingTask.promise;
-            // Not null means encrypted. The engine refuses these, so say it before any box is drawn
-            const permissions = await doc.getPermissions();
+            // Restricted files open here; the engine tells the user that the output loses the restrictions
+            const doc = await PdfLoader.openWithPdfJs(loadingTask);
             if (session !== sessionId) return;
-            if (permissions) {
-                throw new Error('This PDF is password protected or has restrictions. Unlock it before redacting.');
-            }
 
             currentFile = file;
             pdfDoc = doc;
@@ -277,9 +273,6 @@ const RedactToolController = (function() {
 
     /** Not everything that is thrown is an Error with a message */
     function errorText(err) {
-        if (err && err.name === 'PasswordException') {
-            return 'This PDF is password protected. Unlock it before redacting.';
-        }
         if (typeof err === 'string' && err) return err;
         return (err && err.message) || 'Something unexpected went wrong with this file.';
     }
@@ -521,6 +514,28 @@ const RedactToolController = (function() {
         updateBoxControls();
     }
 
+    /** Pages without a box that the engine made an image too, because they share content with a marked page */
+    async function findAlsoFlattened(source, output, marked) {
+        if (marked.length === totalPages) return [];
+        const flatPages = async bytes => {
+            const pdf = await PdfLoader.load(bytes, { notify: false, updateMetadata: false });
+            const lookup = (dict, key) => dict instanceof PDFLib.PDFDict ? dict.lookup(PDFLib.PDFName.of(key)) : undefined;
+            return pdf.getPages()
+                .map((page, index) => lookup(lookup(lookup(page.node, 'Resources'), 'XObject'), 'Redacted') ? index + 1 : 0)
+                .filter(page => page && !marked.includes(page));
+        };
+        try {
+            const flat = await flatPages(output);
+            if (!flat.length) return flat;
+            // Pages from an earlier redaction look the same, but were images already
+            const before = await flatPages(source);
+            return flat.filter(page => !before.includes(page));
+        } catch (err) {
+            console.warn('Could not check for other flattened pages:', err);
+            return []; // Only extra information, the redaction itself is done
+        }
+    }
+
     async function executeBurnRedaction() {
         if (isBurning) return;
         const pages = markedPages();
@@ -548,6 +563,7 @@ const RedactToolController = (function() {
             if (progressBar) progressBar.style.width = '70%';
 
             const redactedBytes = await RedactEngine.redactPages(buffer, boxesByPage);
+            const alsoFlattened = await findAlsoFlattened(buffer, redactedBytes, pages);
             if (session !== sessionId) return;
             if (progressBar) progressBar.style.width = '100%';
 
@@ -561,6 +577,8 @@ const RedactToolController = (function() {
             if (detailsEl) {
                 detailsEl.textContent = 'Burned ' + plural(countBoxes(), 'box') + ' into ' + plural(pages.length, 'page') + ': ' +
                     pages.map(page => 'page ' + page + ' (' + plural(pageBoxes(page).length, 'box') + ')').join(', ') +
+                    (alsoFlattened.length ? '. Also turned into an image, because of content shared with a marked page: ' +
+                        alsoFlattened.map(page => 'page ' + page).join(', ') : '') +
                     '. File size: ' + FileHelpers.formatFileSize(blob.size) + '. Check the file before you share it.';
             }
             if (resultSection) resultSection.style.display = 'block';
