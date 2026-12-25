@@ -137,10 +137,15 @@ const OcrToolController = (function() {
         const pageGroup = document.getElementById('ocrPageSelectGroup');
         const pageSelect = document.getElementById('ocrPageSelect');
 
+        // The pages of the last file, until those of this one are known
+        if (pageGroup) pageGroup.style.display = 'none';
+        if (pageSelect) pageSelect.innerHTML = '';
+
         if (isPdf) {
             try {
                 const buffer = await file.arrayBuffer();
                 const pdf = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: buffer }));
+                if (file !== currentFile) return; // Another file was chosen, or the tool was left
                 totalPdfPages = pdf.numPages;
 
                 if (pageGroup && pageSelect) {
@@ -156,8 +161,6 @@ const OcrToolController = (function() {
             } catch (err) {
                 console.error('Error reading PDF pages for OCR:', err);
             }
-        } else {
-            if (pageGroup) pageGroup.style.display = 'none';
         }
     }
 
