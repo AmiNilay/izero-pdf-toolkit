@@ -61,6 +61,18 @@ const FileHelpers = (function() {
     }
 
     /**
+     * Create an <img> element showing a file or blob, for putting on the page.
+     * (An image from loadImage has a src that is already revoked, so that src can't be shown again.)
+     */
+    function createPreviewImage(blob) {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(blob);
+        img.onload = img.onerror = () => URL.revokeObjectURL(objectUrl);
+        img.src = objectUrl;
+        return img;
+    }
+
+    /**
      * Load image from DataURL
      */
     function loadImageFromDataURL(dataURL) {
@@ -203,6 +215,7 @@ const FileHelpers = (function() {
         readAsDataURL,
         readAsText,
         loadImage,
+        createPreviewImage,
         loadImageFromDataURL,
         createDownload,
         downloadFile,

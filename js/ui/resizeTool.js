@@ -6,7 +6,7 @@ const ResizeToolController = (function() {
     'use strict';
 
     let currentImage = null;
-    let resizedCanvas = null;
+    let resized = false;
 
     function render() {
         var container = document.getElementById('toolContent');
@@ -50,9 +50,8 @@ const ResizeToolController = (function() {
                         <span class="material-symbols-outlined">tune</span>
                         Method:
                         <select id="resizeMethod">
-                            <option value="bicubic">Bicubic (Best)</option>
-                            <option value="bilinear">Bilinear</option>
-                            <option value="nearest">Nearest (Fastest)</option>
+                            <option value="smooth">Smooth (Best for photos)</option>
+                            <option value="nearest">Nearest (Sharp pixels)</option>
                         </select>
                     </label>
                 </div>
@@ -112,6 +111,11 @@ const ResizeToolController = (function() {
         var percentSlider = document.getElementById('resizePercent');
         var percentLabel = document.getElementById('percentLabel');
         var maintainAspect = document.getElementById('maintainAspect');
+        var methodSelect = document.getElementById('resizeMethod');
+
+        // A new page starts without an image
+        currentImage = null;
+        resized = false;
 
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
@@ -147,7 +151,7 @@ const ResizeToolController = (function() {
             widthInput.addEventListener('change', function() {
                 if (maintainAspect && maintainAspect.checked && currentImage) {
                     var ratio = currentImage.height / currentImage.width;
-                    var newHeight = Math.round(parseInt(this.value) * ratio);
+                    var newHeight = Math.max(1, Math.round(parseInt(this.value) * ratio));
                     heightInput.value = newHeight;
                 }
                 updatePreview();
@@ -156,7 +160,7 @@ const ResizeToolController = (function() {
             heightInput.addEventListener('change', function() {
                 if (maintainAspect && maintainAspect.checked && currentImage) {
                     var ratio = currentImage.width / currentImage.height;
-                    var newWidth = Math.round(parseInt(this.value) * ratio);
+                    var newWidth = Math.max(1, Math.round(parseInt(this.value) * ratio));
                     widthInput.value = newWidth;
                 }
                 updatePreview();
@@ -169,14 +173,26 @@ const ResizeToolController = (function() {
                 percentLabel.textContent = percent + '%';
                 
                 if (currentImage) {
-                    var newWidth = Math.round(currentImage.width * percent / 100);
-                    var newHeight = Math.round(currentImage.height * percent / 100);
+                    var newWidth = Math.max(1, Math.round(currentImage.width * percent / 100));
+                    var newHeight = Math.max(1, Math.round(currentImage.height * percent / 100));
                     widthInput.value = newWidth;
                     heightInput.value = newHeight;
                     updatePreview();
                 }
             });
         }
+
+        if (maintainAspect) {
+            maintainAspect.addEventListener('change', function() {
+                if (this.checked && currentImage) {
+                    var ratio = currentImage.height / currentImage.width;
+                    heightInput.value = Math.max(1, Math.round(parseInt(widthInput.value) * ratio));
+                }
+                updatePreview();
+            });
+        }
+
+        if (methodSelect) methodSelect.addEventListener('change', updatePreview);
 
         if (applyBtn) applyBtn.addEventListener('click', applyResize);
         if (downloadBtn) downloadBtn.addEventListener('click', downloadResized);
@@ -195,10 +211,15 @@ const ResizeToolController = (function() {
 
             document.getElementById('resizeWidth').value = currentImage.width;
             document.getElementById('resizeHeight').value = currentImage.height;
+            document.getElementById('resizePercent').value = 100;
+            document.getElementById('percentLabel').textContent = '100%';
 
             var preview = document.getElementById('originalPreview');
             if (preview) {
-                preview.innerHTML = '<img src="' + currentImage.src + '" style="max-width:100%;max-height:300px;border-radius:var(--md-shape-small);">';
+                var img = FileHelpers.createPreviewImage(file);
+                img.style.cssText = 'max-width:100%;max-height:300px;border-radius:var(--md-shape-small);';
+                preview.innerHTML = '';
+                preview.appendChild(img);
             }
 
             document.getElementById('originalDimensions').textContent = 
@@ -215,6 +236,22 @@ const ResizeToolController = (function() {
         }
     }
 
+    /**
+     * Draw the current image at the given size using the selected method
+     */
+    function drawResized(width, height) {
+        var method = document.getElementById('resizeMethod').value;
+        var canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        var ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = method !== 'nearest';
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(currentImage, 0, 0, width, height);
+        return canvas;
+    }
+
     function updatePreview() {
         if (!currentImage) return;
 
@@ -225,7 +262,7 @@ const ResizeToolController = (function() {
 
         var preview = document.getElementById('resizedPreview');
         if (preview) {
-            var canvas = CanvasHelpers.resizeImage(currentImage, width, height, false);
+            var canvas = drawResized(width, height);
             preview.innerHTML = '<img src="' + canvas.toDataURL('image/png') + '" style="max-width:100%;max-height:300px;border-radius:var(--md-shape-small);">';
         }
     }
@@ -239,19 +276,20 @@ const ResizeToolController = (function() {
         var width = parseInt(document.getElementById('resizeWidth').value);
         var height = parseInt(document.getElementById('resizeHeight').value);
 
-        if (width < 1 || height < 1) {
+        if (!(width >= 1 && height >= 1)) {
             showToast('error', 'Invalid dimensions');
             return;
         }
 
         try {
-            resizedCanvas = CanvasHelpers.resizeImage(currentImage, width, height, false);
+            var resizedCanvas = drawResized(width, height);
             
             var preview = document.getElementById('resizedPreview');
             if (preview) {
                 preview.innerHTML = '<img src="' + resizedCanvas.toDataURL('image/png') + '" style="max-width:100%;max-height:300px;border-radius:var(--md-shape-small);">';
             }
 
+            resized = true;
             document.getElementById('downloadResizeBtn').disabled = false;
             showToast('success', 'Image resized to ' + width + ' × ' + height);
 
@@ -262,12 +300,20 @@ const ResizeToolController = (function() {
     }
 
     function downloadResized() {
-        if (!resizedCanvas) {
+        if (!resized || !currentImage) {
             showToast('warning', 'Please apply resize first');
             return;
         }
 
-        var dataURL = resizedCanvas.toDataURL('image/png', 0.92);
+        var width = parseInt(document.getElementById('resizeWidth').value);
+        var height = parseInt(document.getElementById('resizeHeight').value);
+        if (!(width >= 1 && height >= 1)) {
+            showToast('error', 'Invalid dimensions');
+            return;
+        }
+
+        // Use the current settings, so the file always matches the preview
+        var dataURL = drawResized(width, height).toDataURL('image/png', 0.92);
         var link = document.createElement('a');
         link.download = 'resized_' + Date.now() + '.png';
         link.href = dataURL;
