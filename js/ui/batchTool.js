@@ -222,9 +222,9 @@ function renderBatchTool() {
 
         filesTable.innerHTML = scannedFiles.map(f => `
             <tr style="border-bottom: 1px solid #e0e0e0;">
-                <td style="padding: 6px 12px; font-weight: 700;">${f.name}</td>
+                <td style="padding: 6px 12px; font-weight: 700;">${FileHelpers.escapeHtml(f.name)}</td>
                 <td style="padding: 6px 12px; opacity: 0.8;">${formatBytes(f.size)}</td>
-                <td style="padding: 6px 12px; font-family: monospace; font-size: 11px;">${f.name.split('.').pop().toUpperCase()}</td>
+                <td style="padding: 6px 12px; font-family: monospace; font-size: 11px;">${FileHelpers.escapeHtml(f.name.split('.').pop().toUpperCase())}</td>
             </tr>
         `).join('');
     }

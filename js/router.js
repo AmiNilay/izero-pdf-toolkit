@@ -194,11 +194,12 @@ const Router = (function() {
             container.innerHTML = `
                 <div style="text-align:center;padding:60px 20px;color:var(--md-error);">
                     <div style="font-size:64px;margin-bottom:16px;">️</div>
-                    <h3 style="font-weight:700;margin-bottom:8px;color:var(--md-on-background);">${message}</h3>
+                    <h3 style="font-weight:700;margin-bottom:8px;color:var(--md-on-background);"></h3>
                     <p style="color:var(--md-on-surface-variant);margin-bottom:16px;">Please check that all scripts are loaded correctly.</p>
                     <button onclick="Router.navigate('home')" class="btn btn-primary">🏠 Go to Home</button>
                 </div>
             `;
+            container.querySelector('h3').textContent = message;
             showPage('tool');
         }
         console.error('Router Error:', message);

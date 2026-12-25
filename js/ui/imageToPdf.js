@@ -226,7 +226,7 @@ const ImageToPdfController = (function() {
             var url = URL.createObjectURL(img);
             html += `
                 <div class="preview-item">
-                    <img src="${url}" alt="${img.name}">
+                    <img src="${url}" alt="${FileHelpers.escapeHtml(img.name)}">
                     <span class="page-number">${i + 1}</span>
                 </div>
             `;
