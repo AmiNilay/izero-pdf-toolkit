@@ -371,11 +371,6 @@ const NupEngine = (function() {
     }
 
     return {
-        imposePdf,
-        PAGE_SIZES
+        imposePdf
     };
 })();
-
-if (typeof window !== 'undefined') {
-    window.NupEngine = NupEngine;
-}

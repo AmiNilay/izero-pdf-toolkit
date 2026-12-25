@@ -198,9 +198,6 @@ function renderGrayscaleTool() {
 
             sizeComparison.textContent = diffText;
             resultPanel.style.display = 'block';
-            if (typeof window.incrementFileCount === 'function') {
-                window.incrementFileCount();
-            }
         } catch (err) {
             console.error('Grayscale conversion error:', err);
             showToast('error', 'Error converting PDF: ' + err.message);

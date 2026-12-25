@@ -271,13 +271,6 @@ const CropEngine = (function() {
     }
 
     /**
-     * Get crop coordinates
-     */
-    function getCropCoordinates() {
-        return cropState.cropRect;
-    }
-
-    /**
      * Set crop from coordinates, clamped to the image.
      * With the aspect lock on, height follows width (or width follows height if heightLeads).
      */
@@ -313,13 +306,9 @@ const CropEngine = (function() {
         initCrop,
         executeCrop,
         resetCrop,
-        getCropCoordinates,
         setCropFromCoordinates,
         setAspectLock,
         setGridVisible
     };
 
 })();
-
-// Make CropEngine globally available
-window.CropEngine = CropEngine;

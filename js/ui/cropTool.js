@@ -289,5 +289,3 @@ const CropToolController = (function() {
         render: render
     };
 })();
-
-window.CropToolController = CropToolController;

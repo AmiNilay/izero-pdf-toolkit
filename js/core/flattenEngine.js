@@ -1121,7 +1121,3 @@ const FlattenEngine = (function() {
         describeWarnings
     };
 })();
-
-if (typeof window !== 'undefined') {
-    window.FlattenEngine = FlattenEngine;
-}

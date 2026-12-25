@@ -117,7 +117,6 @@ const BgRemovalToolController = (function() {
                 if (!processedBlob || !currentFile) return;
                 const outName = currentFile.name.replace(/\.[^/.]+$/, '') + '-transparent.png';
                 saveAs(processedBlob, outName);
-                if (typeof incrementFileCount === 'function') incrementFileCount();
                 if (typeof showToast === 'function') showToast('success', 'Transparent PNG downloaded!');
             };
         }

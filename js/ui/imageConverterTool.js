@@ -399,5 +399,3 @@ const ImageConverterToolController = (function() {
     };
 
 })();
-
-window.ImageConverterToolController = ImageConverterToolController;

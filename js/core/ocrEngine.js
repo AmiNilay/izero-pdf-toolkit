@@ -115,20 +115,8 @@ const OcrEngine = (function() {
         return await recognizeImage(canvas, lang, onProgress);
     }
 
-    /**
-     * Terminates any active worker to release WebAssembly memory
-     */
-    async function terminate() {
-        if (worker) {
-            await worker.terminate();
-            worker = null;
-            currentLanguage = null;
-        }
-    }
-
     return {
         recognizeImage: recognizeImage,
-        recognizePdfPage: recognizePdfPage,
-        terminate: terminate
+        recognizePdfPage: recognizePdfPage
     };
 })();

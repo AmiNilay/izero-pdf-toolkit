@@ -338,5 +338,3 @@ const ImageToPdfController = (function() {
     };
 
 })();
-
-window.ImageToPdfController = ImageToPdfController;

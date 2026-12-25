@@ -340,5 +340,3 @@ const ToolShell = (function() {
         icon: icon
     };
 })();
-
-window.ToolShell = ToolShell;

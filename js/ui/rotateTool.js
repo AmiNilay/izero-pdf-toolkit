@@ -427,5 +427,3 @@ const RotateToolController = (function() {
 
     return { render: render };
 })();
-
-window.RotateToolController = RotateToolController;

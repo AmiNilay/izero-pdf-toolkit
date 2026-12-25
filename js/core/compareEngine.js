@@ -135,7 +135,3 @@ const CompareEngine = (function() {
         diffCanvases
     };
 })();
-
-if (typeof window !== 'undefined') {
-    window.CompareEngine = CompareEngine;
-}

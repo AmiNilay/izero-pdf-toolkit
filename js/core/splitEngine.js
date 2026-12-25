@@ -162,68 +162,13 @@ const SplitEngine = (function() {
         return createParts(pdf, pdfFile, parts, isCancelled);
     }
 
-    /**
-     * Delete pages from PDF
-     */
-    async function deletePages(pdfFile, pagesToDelete) {
-        const { PDFDocument } = window.PDFLib;
-        const arrayBuffer = await FileHelpers.readAsArrayBuffer(pdfFile);
-        const pdf = await PdfLoader.load(arrayBuffer);
-        const totalPages = pdf.getPageCount();
-        
-        const deleteSet = new Set(pagesToDelete.map(p => p - 1));
-        const keepPages = [];
-        
-        for (let i = 0; i < totalPages; i++) {
-            if (!deleteSet.has(i)) {
-                keepPages.push(i);
-            }
-        }
-        
-        if (keepPages.length === 0) {
-            throw new Error('Cannot delete all pages');
-        }
-        
-        const newPdf = await PDFDocument.create();
-        const pages = await newPdf.copyPages(pdf, keepPages);
-        for (const page of pages) {
-            newPdf.addPage(page);
-        }
-        
-        return await newPdf.save();
-    }
-
-    /**
-     * Reverse page order
-     */
-    async function reversePages(pdfFile) {
-        const { PDFDocument } = window.PDFLib;
-        const arrayBuffer = await FileHelpers.readAsArrayBuffer(pdfFile);
-        const pdf = await PdfLoader.load(arrayBuffer);
-        const totalPages = pdf.getPageCount();
-        
-        const newPdf = await PDFDocument.create();
-        const pageIndices = Array.from({ length: totalPages }, (_, i) => totalPages - 1 - i);
-        const pages = await newPdf.copyPages(pdf, pageIndices);
-        for (const page of pages) {
-            newPdf.addPage(page);
-        }
-        
-        return await newPdf.save();
-    }
-
     // Public API
     return {
         parsePageList,
         splitByRanges,
         splitByPageCount,
         extractPages,
-        splitAtPages,
-        deletePages,
-        reversePages
+        splitAtPages
     };
 
 })();
-
-// Make SplitEngine globally available
-window.SplitEngine = SplitEngine;

@@ -23,17 +23,6 @@ const RedactEngine = (function() {
     const PAGE_DROP = ['B', 'PieceInfo', 'Metadata', 'AF'];
 
     /**
-     * Applies permanent, irreversible redaction to a PDF page
-     * @param {ArrayBuffer} pdfBuffer
-     * @param {number} pageNumber 1-indexed page number
-     * @param {Array<Object>} redactionBoxes Array of { xRatio, yRatio, widthRatio, heightRatio }
-     * @returns {Promise<Uint8Array>} Redacted PDF bytes
-     */
-    async function redactPage(pdfBuffer, pageNumber, redactionBoxes) {
-        return redactPages(pdfBuffer, { [pageNumber]: redactionBoxes });
-    }
-
-    /**
      * Applies permanent, irreversible redaction to one or more PDF pages
      * @param {ArrayBuffer} pdfBuffer
      * @param {Object} boxesByPage 1-indexed page number -> Array of { xRatio, yRatio, widthRatio, heightRatio },
@@ -550,7 +539,6 @@ const RedactEngine = (function() {
     }
 
     return {
-        redactPage: redactPage,
         redactPages: redactPages
     };
 })();

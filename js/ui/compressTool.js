@@ -498,5 +498,3 @@ const CompressToolController = (function() {
 
     return { render: render };
 })();
-
-window.CompressToolController = CompressToolController;

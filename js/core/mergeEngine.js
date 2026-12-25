@@ -7,6 +7,7 @@ const MergeEngine = (function() {
 
     const NUMBER_SIZE = 10;
     const NUMBER_MARGIN = 50;
+    const MAX_BOOKMARK_DEPTH = 100; // Deeper ones only occur in damaged files
 
     /**
      * Merge multiple PDFs
@@ -14,7 +15,6 @@ const MergeEngine = (function() {
     async function mergePDFs(pdfFiles, options = {}) {
         const {
             pageSize = null, // If null, use first PDF's size; 'original' keeps every page as it is
-            orientation = null, // 'portrait', 'landscape', or null
             addPageNumbers = false,
             pageNumberPosition = 'bottom-center',
             pageNumberFormat = 'Page {page} of {total}',
@@ -62,7 +62,9 @@ const MergeEngine = (function() {
             const file = pdfFiles[i];
             const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
             const pdf = await PdfLoader.load(arrayBuffer, { fileName: file.name });
-            const ownBookmarks = readBookmarks(pdf);
+            const findDest = createDestinationFinder(pdf);
+            const ownBookmarks = readBookmarks(pdf, findDest);
+            resolveLinks(pdf, findDest);
             const transforms = targetSize ? fitPages(pdf, targetSize) : new Map();
             const hadSignatures = removeSignatures(pdf);
             if (addPageNumbers) {
@@ -342,23 +344,23 @@ const MergeEngine = (function() {
     }
 
     /**
-     * Reads the bookmarks of a PDF, with named destinations resolved
-     * @returns {Array<{dict, dest, action, isOpen, children}>}
+     * Names of destinations only have a meaning within their own PDF.
+     * @returns {Function} Gives the [page /View ...] array for a destination or its name, or null
      */
-    function readBookmarks(pdf) {
+    function createDestinationFinder(pdf) {
         const { PDFName, PDFArray, PDFDict, PDFNumber } = window.PDFLib;
         const { context, catalog } = pdf;
         const read = (dict, key) => context.lookup(dict.get(PDFName.of(key)));
-        const outlines = read(catalog, 'Outlines');
-        if (!(outlines instanceof PDFDict)) return [];
-
-        const seen = new Set();
         const pageRefs = pdf.getPages().map(page => page.ref);
+        const knownRefs = new Set(pageRefs);
         const toKey = value => Array.from(value.asBytes(), byte => String.fromCharCode(byte)).join('');
         const named = new Map();
-        const readNames = node => {
-            if (!(node instanceof PDFDict) || seen.has(node)) return;
-            seen.add(node);
+        const oldNames = read(catalog, 'Dests');
+        if (oldNames instanceof PDFDict) oldNames.entries().forEach(([key, value]) => named.set(toKey(key), value));
+        const nameTrees = read(catalog, 'Names');
+        const nodes = new Set(nameTrees instanceof PDFDict ? [read(nameTrees, 'Dests')] : []);
+        for (const node of nodes) { // Also visits what is added on the way
+            if (!(node instanceof PDFDict)) continue;
             const [names, kids] = [read(node, 'Names'), read(node, 'Kids')];
             if (names instanceof PDFArray) {
                 for (let i = 0; i + 1 < names.size(); i += 2) {
@@ -366,26 +368,74 @@ const MergeEngine = (function() {
                     if (isText(key)) named.set(toKey(key), names.get(i + 1));
                 }
             }
-            if (kids instanceof PDFArray) kids.asArray().forEach(kid => readNames(context.lookup(kid)));
-        };
-        const oldNames = read(catalog, 'Dests');
-        if (oldNames instanceof PDFDict) oldNames.entries().forEach(([key, value]) => named.set(toKey(key), value));
-        const nameTrees = read(catalog, 'Names');
-        if (nameTrees instanceof PDFDict) readNames(read(nameTrees, 'Dests'));
+            if (kids instanceof PDFArray) kids.asArray().forEach(kid => nodes.add(context.lookup(kid)));
+        }
 
-        const findDest = value => {
+        return value => {
             let dest = context.lookup(value);
             if (isText(dest) || dest instanceof PDFName) dest = context.lookup(named.get(toKey(dest)));
             if (dest instanceof PDFDict) dest = read(dest, 'D');
             if (!(dest instanceof PDFArray) || dest.size() === 0) return null;
             const [first, ...view] = dest.asArray();
             const page = first instanceof PDFNumber ? pageRefs[first.asNumber()] : first;
-            if (!pageRefs.includes(page)) return null;
+            if (!knownRefs.has(page)) return null;
             return context.obj([page, ...(view.length > 0 ? view : [PDFName.of('Fit')])]);
         };
-        const readItems = parent => {
+    }
+
+    /** Every place of an annotation that can hold a destination: [dictionary, key], also in chained actions */
+    function getJumps(annot) {
+        const { PDFName, PDFArray, PDFDict } = window.PDFLib;
+        const { context } = annot;
+        const jumps = [[annot, PDFName.of('Dest')]];
+        const actions = new Set([context.lookup(annot.get(PDFName.of('A')))]);
+        for (const action of actions) { // Also visits what is added on the way
+            if (action instanceof PDFArray) action.asArray().forEach(item => actions.add(context.lookup(item)));
+            if (!(action instanceof PDFDict)) continue;
+            if (context.lookup(action.get(PDFName.of('S'))) === PDFName.of('GoTo')) jumps.push([action, PDFName.of('D')]);
+            actions.add(context.lookup(action.get(PDFName.of('Next'))));
+        }
+        return jumps;
+    }
+
+    /**
+     * Makes links point to pages instead of names or page numbers, which would be lost or mean
+     * another file's page after merging. Links that lead nowhere lose their destination.
+     */
+    function resolveLinks(pdf, findDest) {
+        const { PDFName, PDFArray, PDFDict } = window.PDFLib;
+        const { context } = pdf;
+        for (const { node } of pdf.getPages()) {
+            const annots = context.lookup(node.get(PDFName.of('Annots')));
+            if (!(annots instanceof PDFArray)) continue;
+            for (const item of annots.asArray()) {
+                const annot = context.lookup(item);
+                if (!(annot instanceof PDFDict)) continue;
+                for (const [owner, key] of getJumps(annot)) {
+                    if (!owner.has(key)) continue;
+                    const dest = findDest(owner.get(key));
+                    if (dest) owner.set(key, dest);
+                    else owner.delete(key);
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads the bookmarks of a PDF, with named destinations resolved
+     * @returns {Array<{dict, dest, action, isOpen, children}>}
+     */
+    function readBookmarks(pdf, findDest) {
+        const { PDFName, PDFDict, PDFNumber } = window.PDFLib;
+        const { context, catalog } = pdf;
+        const read = (dict, key) => context.lookup(dict.get(PDFName.of(key)));
+        const outlines = read(catalog, 'Outlines');
+        if (!(outlines instanceof PDFDict)) return [];
+
+        const seen = new Set();
+        const readItems = (parent, depth) => {
             const items = [];
-            let dict = read(parent, 'First');
+            let dict = depth < MAX_BOOKMARK_DEPTH ? read(parent, 'First') : null;
             while (dict instanceof PDFDict && !seen.has(dict)) {
                 seen.add(dict);
                 const action = read(dict, 'A');
@@ -397,13 +447,13 @@ const MergeEngine = (function() {
                     dest: findDest(dict.get(PDFName.of('Dest'))) || (isGoTo ? findDest(action.get(PDFName.of('D'))) : null),
                     action: hasAction && !isGoTo ? action : null,
                     isOpen: count instanceof PDFNumber && count.asNumber() > 0,
-                    children: readItems(dict)
+                    children: readItems(dict, depth + 1)
                 });
                 dict = read(dict, 'Next');
             }
             return items;
         };
-        return readItems(outlines);
+        return readItems(outlines, 0);
     }
 
     /** Copies bookmarks to the merged PDF. linkBookmarks connects them once all files are read. */
@@ -657,13 +707,12 @@ const MergeEngine = (function() {
                     if (isText(appearance)) annot.set(name('DA'), changeFont(appearance, (font, size) => [font, size * scale]));
                 }
 
-                const action = context.lookup(annot.get(name('A')));
-                const isGoTo = action instanceof PDFDict && action.get(name('S')) === name('GoTo');
-                const [owner, key] = isGoTo ? [action, name('D')] : [annot, name('Dest')];
-                const dest = context.lookup(owner.get(key));
-                if (!(dest instanceof PDFArray) || !transforms.has(dest.get(0)) || retargeted.has(owner)) continue;
-                retargeted.add(owner);
-                owner.set(key, moveDestination(context, dest, transforms));
+                for (const [owner, key] of getJumps(annot)) {
+                    const dest = context.lookup(owner.get(key));
+                    if (!(dest instanceof PDFArray) || retargeted.has(owner)) continue;
+                    retargeted.add(owner);
+                    owner.set(key, moveDestination(context, dest, transforms));
+                }
             }
         }
     }
@@ -707,135 +756,9 @@ const MergeEngine = (function() {
         });
     }
 
-    /**
-     * Merge PDFs with page range selection
-     */
-    async function mergePDFsWithRanges(pdfFilesWithRanges) {
-        const { PDFDocument } = window.PDFLib;
-        const mergedPdf = await PDFDocument.create();
-        let totalPages = 0;
-        
-        // Calculate total pages first
-        for (const item of pdfFilesWithRanges) {
-            const arrayBuffer = await FileHelpers.readAsArrayBuffer(item.file);
-            const pdf = await PdfLoader.load(arrayBuffer, { fileName: item.file.name });
-            const pageIndices = item.pages || pdf.getPageIndices();
-            totalPages += pageIndices.length;
-        }
-        
-        let pageCounter = 0;
-        
-        for (let i = 0; i < pdfFilesWithRanges.length; i++) {
-            const { file, pages: pageIndices } = pdfFilesWithRanges[i];
-            const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-            const pdf = await PdfLoader.load(arrayBuffer, { fileName: file.name });
-            
-            const indices = pageIndices || pdf.getPageIndices();
-            const pages = await mergedPdf.copyPages(pdf, indices);
-            
-            for (const page of pages) {
-                pageCounter++;
-                mergedPdf.addPage(page);
-            }
-            
-            const progress = (i + 1) / pdfFilesWithRanges.length * 100;
-            window.showProgress(true, progress, `Merging PDF ${i + 1}/${pdfFilesWithRanges.length}`);
-        }
-        
-        window.showProgress(false);
-        return await mergedPdf.save();
-    }
-
-    /**
-     * Reorder pages in a PDF
-     */
-    async function reorderPages(pdfFile, newOrder) {
-        const { PDFDocument } = window.PDFLib;
-        const arrayBuffer = await FileHelpers.readAsArrayBuffer(pdfFile);
-        const pdf = await PdfLoader.load(arrayBuffer);
-        const newPdf = await PDFDocument.create();
-        
-        const pages = await newPdf.copyPages(pdf, newOrder);
-        for (const page of pages) {
-            newPdf.addPage(page);
-        }
-        
-        return await newPdf.save();
-    }
-
-    /**
-     * Insert blank pages into PDF
-     */
-    async function insertBlankPages(pdfFile, positions, pageSize = null) {
-        const { PDFDocument } = window.PDFLib;
-        const arrayBuffer = await FileHelpers.readAsArrayBuffer(pdfFile);
-        const pdf = await PdfLoader.load(arrayBuffer);
-        const newPdf = await PDFDocument.create();
-        
-        const totalPages = pdf.getPageCount();
-        let pageCounter = 0;
-        
-        for (let i = 0; i < totalPages; i++) {
-            // Insert blank page before this page if position matches
-            if (positions.includes(i + 1)) {
-                const blankPage = newPdf.addPage();
-                pageCounter++;
-            }
-            
-            const [page] = await newPdf.copyPages(pdf, [i]);
-            newPdf.addPage(page);
-            pageCounter++;
-        }
-        
-        // Insert blank pages at the end
-        const endPositions = positions.filter(p => p === totalPages + 1);
-        for (const pos of endPositions) {
-            newPdf.addPage();
-        }
-        
-        return await newPdf.save();
-    }
-
-    /**
-     * Get page ranges from string input
-     */
-    function parsePageRanges(rangeStr, totalPages) {
-        if (!rangeStr || rangeStr.trim() === '') {
-            return Array.from({ length: totalPages }, (_, i) => i);
-        }
-        
-        const pages = [];
-        const parts = rangeStr.split(',').map(s => s.trim());
-        
-        for (const part of parts) {
-            if (part.includes('-')) {
-                const [start, end] = part.split('-').map(Number);
-                for (let i = start; i <= end; i++) {
-                    if (i >= 1 && i <= totalPages) {
-                        pages.push(i - 1); // 0-indexed
-                    }
-                }
-            } else {
-                const page = Number(part);
-                if (page >= 1 && page <= totalPages) {
-                    pages.push(page - 1);
-                }
-            }
-        }
-        
-        return [...new Set(pages)].sort((a, b) => a - b);
-    }
-
     // Public API
     return {
-        mergePDFs,
-        mergePDFsWithRanges,
-        reorderPages,
-        insertBlankPages,
-        parsePageRanges
+        mergePDFs
     };
 
 })();
-
-// Make MergeEngine globally available
-window.MergeEngine = MergeEngine;

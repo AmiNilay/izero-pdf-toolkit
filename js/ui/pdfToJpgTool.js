@@ -446,5 +446,3 @@ const PdfToJpgController = (function() {
         saveImage: saveImage
     };
 })();
-
-window.PdfToJpgController = PdfToJpgController;

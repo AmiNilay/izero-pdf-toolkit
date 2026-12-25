@@ -554,7 +554,6 @@ const RedactToolController = (function() {
             }
 
             saveAs(blob, outName);
-            if (typeof incrementFileCount === 'function') incrementFileCount();
             if (typeof showToast === 'function') showToast('success', 'Redacted PDF saved');
 
         } catch (err) {

@@ -180,11 +180,6 @@ const DocxEngine = (function() {
     }
 
     return {
-        convertPdfToDocx,
-        extractPdfTextStructure
+        convertPdfToDocx
     };
 })();
-
-if (typeof window !== 'undefined') {
-    window.DocxEngine = DocxEngine;
-}

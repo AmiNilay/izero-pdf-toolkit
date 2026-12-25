@@ -218,10 +218,6 @@ function renderCompareTool() {
         containerB.appendChild(canvasB);
 
         diffSummaryBadge.textContent = `${result.diffPercentage}% changed`;
-
-        if (typeof window.incrementFileCount === 'function') {
-            window.incrementFileCount();
-        }
     }
 
     function createEmptyCanvas() {

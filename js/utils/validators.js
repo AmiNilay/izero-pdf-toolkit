@@ -48,26 +48,6 @@ const Validators = (function() {
     }
 
     /**
-     * Validate email
-     */
-    function isEmail(email) {
-        const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        return re.test(email);
-    }
-
-    /**
-     * Validate URL
-     */
-    function isURL(url) {
-        try {
-            new URL(url);
-            return true;
-        } catch {
-            return false;
-        }
-    }
-
-    /**
      * Validate page range string (e.g., "1,3,5-8")
      */
     function validatePageRange(range, totalPages) {
@@ -100,59 +80,12 @@ const Validators = (function() {
         return { valid: true, pages: [...new Set(pages)].sort((a, b) => a - b) };
     }
 
-    /**
-     * Check if string is empty or whitespace
-     */
-    function isEmpty(str) {
-        return !str || str.trim() === '';
-    }
-
-    /**
-     * Check if value is in allowed list
-     */
-    function isAllowed(value, allowed) {
-        return allowed.includes(value);
-    }
-
-    /**
-     * Validate DPI value
-     */
-    function validateDPI(dpi) {
-        const num = Number(dpi);
-        return isNumber(num, 72, 1200);
-    }
-
-    /**
-     * Validate percentage (0-100)
-     */
-    function validatePercentage(value) {
-        return isNumber(value, 0, 100);
-    }
-
-    /**
-     * Validate image dimensions
-     */
-    function validateDimensions(width, height, maxDimension = 10000) {
-        return isNumber(width, 1, maxDimension) && isNumber(height, 1, maxDimension);
-    }
-
     // Public API
     return {
-        isNumber,
         isPDF,
         isImage,
         checkFileSize,
-        isEmail,
-        isURL,
-        validatePageRange,
-        isEmpty,
-        isAllowed,
-        validateDPI,
-        validatePercentage,
-        validateDimensions
+        validatePageRange
     };
 
 })();
-
-// Make Validators globally available
-window.Validators = Validators;

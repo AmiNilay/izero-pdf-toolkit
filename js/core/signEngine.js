@@ -10,17 +10,6 @@ const SignEngine = (function() {
     const MAX_IMAGE_SIDE = 2400; // Enough for 300 dpi across a whole page
 
     /**
-     * Embeds one signature image onto a PDF page
-     * @param {ArrayBuffer} pdfBuffer - Raw PDF buffer
-     * @param {string|Uint8Array|Blob|Object} signatureData - See prepareImage
-     * @param {Object} options - { pageNumber, xRatio, yRatio, widthRatio, heightRatio }, see signPages
-     * @returns {Promise<Uint8Array>} Signed PDF bytes
-     */
-    async function signPdf(pdfBuffer, signatureData, options) {
-        return signPages(pdfBuffer, [{ ...options, image: signatureData }]);
-    }
-
-    /**
      * Embeds any number of signature images, each on its own page and position
      * @param {ArrayBuffer} pdfBuffer - Raw PDF buffer
      * @param {Array<Object>} placements - { image, pageNumber, xRatio, yRatio, widthRatio, heightRatio }
@@ -123,7 +112,6 @@ const SignEngine = (function() {
     }
 
     return {
-        signPdf: signPdf,
         signPages: signPages,
         prepareImage: prepareImage
     };
