@@ -21,6 +21,7 @@ const STATIC_ASSETS = [
     '/js/utils/canvasHelpers.js',
     '/js/utils/zipHelpers.js',
     '/js/utils/downloadHelpers.js',
+    '/js/utils/pdfLoader.js',
     
     // JavaScript - Core Engines
     '/js/core/pdfProcessor.js',

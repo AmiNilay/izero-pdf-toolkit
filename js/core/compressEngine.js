@@ -14,8 +14,10 @@ const CompressEngine = (function() {
         const tolerance = 0.05; // 5% tolerance
         const toleranceBytes = targetBytes * tolerance;
 
-        // If already under target, return original
+        // If already under target, return original (unless nobody can open it without a password)
         if (originalSize <= targetBytes) {
+            const original = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: originalArrayBuffer.slice(0) }));
+            original.destroy();
             return {
                 pdfBlob: new Blob([originalArrayBuffer], { type: 'application/pdf' }),
                 originalSize,
@@ -31,7 +33,8 @@ const CompressEngine = (function() {
         }
 
         const loadingTask = pdfjsLib.getDocument({ data: originalArrayBuffer });
-        const pdf = await loadingTask.promise;
+        const pdf = await PdfLoader.openWithPdfJs(loadingTask);
+        PdfLoader.notifyRestrictions(pdf);
         const numPages = pdf.numPages;
 
         // Helper to generate PDF at specific scale and quality
@@ -175,8 +178,7 @@ const CompressEngine = (function() {
             });
         }
 
-        const { PDFDocument } = window.PDFLib;
-        const pdf = await PDFDocument.load(originalArrayBuffer, { ignoreEncryption: true });
+        const pdf = await PdfLoader.load(originalArrayBuffer, { notify: false });
         
         let compressionOptions = {};
         switch(strategy) {
@@ -208,6 +210,7 @@ const CompressEngine = (function() {
             };
         }
 
+        PdfLoader.notifyRestrictions(pdf);
         const reduction = ((originalSize - compressedSize) / originalSize * 100).toFixed(1);
 
         return {
@@ -408,8 +411,7 @@ const CompressEngine = (function() {
         const arrayBuffer = await FileHelpers.readAsArrayBuffer(pdfFile);
         const originalSize = arrayBuffer.byteLength;
         try {
-            const { PDFDocument } = window.PDFLib;
-            const pdf = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+            const pdf = await PdfLoader.load(arrayBuffer, { notify: false });
             const totalPages = pdf.getPageCount();
             return {
                 originalSize, originalSizeFormatted: FileHelpers.formatFileSize(originalSize),

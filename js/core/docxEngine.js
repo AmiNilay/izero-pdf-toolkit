@@ -25,7 +25,7 @@ const DocxEngine = (function() {
      */
     async function extractPdfTextStructure(arrayBuffer, onProgress) {
         const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
-        const pdf = await loadingTask.promise;
+        const pdf = await PdfLoader.openWithPdfJs(loadingTask);
         const totalPages = pdf.numPages;
         const pagesData = [];
 

@@ -104,20 +104,6 @@ const BatchEngine = (function() {
     }
 
     /**
-     * Rejects password-protected PDFs: pdf-lib cannot decrypt them, so re-saving one gives a file that will not open.
-     */
-    async function assertNotEncrypted(pdfBuffer) {
-        try {
-            await PDFLib.PDFDocument.load(pdfBuffer, { updateMetadata: false });
-        } catch (err) {
-            if (/encrypted/i.test((err && err.message) || '')) {
-                throw new Error('PDF is password-protected; unlock it first');
-            }
-            throw err;
-        }
-    }
-
-    /**
      * Executes batch operation across a list of files.
      * Writes in-place to an output subfolder if dirHandle is provided, or returns a ZIP blob.
      * Each result has a status of 'success', 'error' or 'skipped'; zipBlob is null when nothing succeeded.
@@ -165,7 +151,6 @@ const BatchEngine = (function() {
                 if (operation === 'scrub-metadata') {
                     if (lowerName.endsWith('.pdf')) {
                         const pdfBuffer = await file.arrayBuffer();
-                        await assertNotEncrypted(pdfBuffer);
                         outBytes = await MetadataEngine.scrubPdfMetadata(pdfBuffer);
                         outName = name.replace(/\.pdf$/i, '_scrubbed.pdf');
                     } else {
@@ -182,7 +167,6 @@ const BatchEngine = (function() {
                     }
                 } else if (operation === 'flatten-pdf') {
                     if (lowerName.endsWith('.pdf')) {
-                        await assertNotEncrypted(await file.arrayBuffer());
                         outBytes = await FlattenEngine.flattenPdf(file);
                         outName = name.replace(/\.pdf$/i, '_flattened.pdf');
                     }

@@ -78,7 +78,7 @@ const OcrEngine = (function() {
 
         const bufferCopy = (pdfBuffer instanceof Uint8Array ? pdfBuffer : new Uint8Array(pdfBuffer)).slice();
         const loadingTask = pdfjsLib.getDocument({ data: bufferCopy });
-        const pdf = await loadingTask.promise;
+        const pdf = await PdfLoader.openWithPdfJs(loadingTask);
         const page = await pdf.getPage(pageNumber);
 
         // Render at high resolution (scale 2.0) for optimal OCR character clarity

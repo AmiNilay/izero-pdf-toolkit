@@ -126,7 +126,7 @@ const CompareEngine = (function() {
         const arrayBuffer = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
         const copy = new Uint8Array(arrayBuffer).slice();
         const loadingTask = pdfjsLib.getDocument({ data: copy });
-        return await loadingTask.promise;
+        return await PdfLoader.openWithPdfJs(loadingTask);
     }
 
     return {

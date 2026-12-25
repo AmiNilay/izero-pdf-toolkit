@@ -13,7 +13,7 @@ const FlattenEngine = (function() {
      */
     async function inspectPdfForms(file) {
         const arrayBuffer = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
-        const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+        const pdfDoc = await PdfLoader.load(arrayBuffer);
 
         let form = null;
         let fields = [];
@@ -74,7 +74,7 @@ const FlattenEngine = (function() {
      */
     async function flattenPdf(file) {
         const arrayBuffer = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
-        const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+        const pdfDoc = await PdfLoader.load(arrayBuffer);
 
         try {
             const form = pdfDoc.getForm();

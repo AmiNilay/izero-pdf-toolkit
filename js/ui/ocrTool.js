@@ -173,7 +173,7 @@ const OcrToolController = (function() {
         if (isPdf) {
             try {
                 const buffer = await file.arrayBuffer();
-                const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+                const pdf = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: buffer }));
                 totalPdfPages = pdf.numPages;
 
                 if (pageGroup && pageSelect) {
