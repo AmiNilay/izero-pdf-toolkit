@@ -15,7 +15,7 @@ const PhotoResizerToolController = (function() {
     const MIN_QUALITY = 10;
 
     // ==================== TEMPLATE DATABASE ====================
-    // size is the maximum file size, or N/A if there is no limit
+    // size is the maximum file size, or N/A if none is known
     
     const TEMPLATES = {
         'photo-id': {
@@ -425,7 +425,7 @@ const PhotoResizerToolController = (function() {
         templates.forEach(function(template) {
             var btn = document.createElement('button');
             btn.className = 'btn btn-secondary btn-sm';
-            btn.innerHTML = template.name + ' <span style="font-size:0.7rem;opacity:0.7;">' + template.width + '×' + template.height + ', ' + formatLimit(template) + '</span>';
+            btn.innerHTML = template.name + ' <span style="font-size:0.7rem;opacity:0.7;">' + formatTemplateSize(template) + '</span>';
             btn.style.fontSize = '0.8rem';
             btn.title = template.desc;
             if (template === currentTemplate) btn.classList.add('active');
@@ -464,7 +464,7 @@ const PhotoResizerToolController = (function() {
         var infoText = document.getElementById('templateInfoText');
         if (infoDiv && infoText) {
             infoDiv.style.display = 'block';
-            infoText.textContent = '📐 ' + template.name + ' - ' + template.width + '×' + template.height + ' (' + formatLimit(template) + ') - ' + template.desc;
+            infoText.textContent = '📐 ' + template.name + ' - ' + formatTemplateSize(template) + ' - ' + template.desc;
             infoDiv.style.background = 'var(--md-tertiary-container)';
             infoDiv.style.color = 'var(--md-on-tertiary-container)';
         }
@@ -547,8 +547,8 @@ const PhotoResizerToolController = (function() {
         return match ? parseInt(match[1]) * 1000 : null;
     }
 
-    function formatLimit(template) {
-        return getMaxBytes(template) ? 'max ' + template.size : 'no size limit';
+    function formatTemplateSize(template) {
+        return template.width + '×' + template.height + (getMaxBytes(template) ? ', max ' + template.size : '');
     }
 
     function formatKB(bytes) {
