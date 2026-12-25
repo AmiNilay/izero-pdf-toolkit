@@ -9,10 +9,14 @@ const LockToolController = (function() {
     let pdfDocument = null;
     let totalPages = 0;
     let processedPdfBytes = null;
+    let inputVersion = 0; // Goes up when the file or settings change
 
     function render() {
         var container = document.getElementById('toolContent');
         if (!container) return;
+
+        currentFile = null;
+        pdfDocument = null;
 
         container.innerHTML = `
             <div class="tool-page">
@@ -32,7 +36,7 @@ const LockToolController = (function() {
 
                 <div class="settings-group">
                     <div class="field">
-                        <label for="passwordInput">Password</label>
+                        <label for="passwordInput">Password to open</label>
                         <input id="passwordInput" type="password" placeholder="At least 4 characters" autocomplete="new-password">
                     </div>
                     <div class="field">
@@ -48,6 +52,19 @@ const LockToolController = (function() {
                         </select>
                     </div>
                     <p class="hint-text">Keep the password safe. If you forget it, nobody can recover it for you.</p>
+                    <div class="field" role="group" aria-labelledby="lockAllowLabel">
+                        <span class="setting-label" id="lockAllowLabel">Allow in the locked PDF</span>
+                        <label><input type="checkbox" id="allowPrinting" checked> Printing</label>
+                        <label><input type="checkbox" id="allowCopying"> Copying text</label>
+                        <label><input type="checkbox" id="allowEditing"> Editing pages</label>
+                        <label><input type="checkbox" id="allowComments"> Comments and filling in forms</label>
+                        <p class="hint-text">This is a request that PDF apps follow. Only the password to open really protects the content.</p>
+                    </div>
+                    <div class="field">
+                        <label for="ownerPasswordInput">Password to change permissions</label>
+                        <input id="ownerPasswordInput" type="password" placeholder="Optional" autocomplete="new-password" aria-describedby="ownerPasswordHint">
+                        <p class="hint-text" id="ownerPasswordHint">If you leave this empty, the permissions cannot be lifted later. You would have to lock the original file again, so keep it.</p>
+                    </div>
                 </div>
 
                 <button type="button" class="btn btn-primary" id="lockPdfBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">lock</span> Lock PDF</button>
@@ -62,8 +79,10 @@ const LockToolController = (function() {
                         <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
                             <strong>Your PDF is locked</strong>
-                            <p>Password: <b id="displayPassword"></b></p>
+                            <p>Password to open: <b id="displayPassword"></b></p>
+                            <p id="displayOwnerRow">Password to change permissions: <b id="displayOwnerPassword"></b></p>
                             <p>Encryption: <span id="displayEncryption"></span></p>
+                            <p>Allowed: <span id="displayAllowed"></span></p>
                         </div>
                     </div>
                     <div class="result-actions">
@@ -74,7 +93,15 @@ const LockToolController = (function() {
             </div>
         `;
 
+        clearResult();
         attachEvents();
+    }
+
+    // A result only matches the file and settings it was made from
+    function clearResult() {
+        inputVersion++;
+        processedPdfBytes = null;
+        document.getElementById('lockResult').style.display = 'none';
     }
 
     function attachEvents() {
@@ -90,8 +117,15 @@ const LockToolController = (function() {
                 var type = this.checked ? 'text' : 'password';
                 document.getElementById('passwordInput').type = type;
                 document.getElementById('confirmPasswordInput').type = type;
+                document.getElementById('ownerPasswordInput').type = type;
             });
         }
+
+        document.querySelectorAll('#passwordInput, #confirmPasswordInput, #ownerPasswordInput, #encryptionLevel, ' +
+            PERMISSIONS.map(function(p) { return '#' + p.id; }).join(', ')).forEach(function(control) {
+            control.addEventListener('input', clearResult);
+            control.addEventListener('change', clearResult);
+        });
 
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
@@ -127,12 +161,12 @@ const LockToolController = (function() {
         if (downloadBtn) downloadBtn.addEventListener('click', downloadLocked);
         if (lockAgainBtn) {
             lockAgainBtn.addEventListener('click', function() {
-                document.getElementById('lockResult').style.display = 'none';
+                clearResult();
                 document.getElementById('previewContainer').style.display = 'none';
                 document.getElementById('pageGrid').innerHTML = '';
                 document.getElementById('passwordInput').value = '';
                 document.getElementById('confirmPasswordInput').value = '';
-                processedPdfBytes = null;
+                document.getElementById('ownerPasswordInput').value = '';
                 pdfDocument = null;
                 currentFile = null;
             });
@@ -140,12 +174,14 @@ const LockToolController = (function() {
     }
 
     async function handleFile(file) {
+        clearResult();
         currentFile = file;
-        processedPdfBytes = null;
         
         try {
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-            pdfDocument = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
+            var opened = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
+            if (file !== currentFile) return; // Another file was chosen, or the tool was left
+            pdfDocument = opened;
             totalPages = pdfDocument.numPages;
             
             var infoDiv = document.getElementById('lockFileInfo');
@@ -156,7 +192,6 @@ const LockToolController = (function() {
             }
 
             document.getElementById('lockPdfBtn').disabled = false;
-            document.getElementById('lockResult').style.display = 'none';
             document.getElementById('previewContainer').style.display = 'block';
             
             await renderPreview();
@@ -227,39 +262,51 @@ const LockToolController = (function() {
             maxLength: 127, allowed: /^[\x20-\x7e]*$/ }
     };
 
+    // The switches: what each one sets in pdf-lib-with-encrypt, and the bits that must then be in /P
+    const PERMISSIONS = [
+        { id: 'allowPrinting', label: 'printing', bits: 0x804, options: { printing: 'highResolution' } },
+        { id: 'allowCopying', label: 'copying text', bits: 0x10, options: { copying: true } },
+        { id: 'allowEditing', label: 'editing pages', bits: 0x408, options: { modifying: true, documentAssembly: true } },
+        { id: 'allowComments', label: 'comments and filling in forms', bits: 0x120, options: { annotating: true, fillingForms: true } }
+    ];
+    // Reserved bits, and reading by screen readers, which must always be allowed
+    const PERMISSION_BASE = 0xfffff2c0 | 0; // /P is a signed number
+
     // Readers silently ignore anything past maxLength, and disagree on how to encode
     // characters outside `allowed`, so refuse both rather than save a file that is
     // weaker than it looks or that the user cannot open again.
-    function getPasswordProblem(password, level) {
+    function getPasswordProblem(password, level, name) {
         var cipher = CIPHERS[level];
+        if (password.length < 4) {
+            return name + ' must be at least 4 characters';
+        }
         if (!cipher.allowed.test(password)) {
-            return 'Some PDF readers would not accept this password with ' + cipher.label +
+            return name + ' would not work in some PDF readers with ' + cipher.label +
                 '. Use only unaccented English letters, numbers and symbols.';
         }
         if (password.length > cipher.maxLength) {
-            return cipher.label + ' passwords can have at most ' + cipher.maxLength + ' characters';
+            return name + ' can have at most ' + cipher.maxLength + ' characters with ' + cipher.label;
         }
         return null;
     }
 
-    async function encryptPdf(pdf, password, level) {
+    // 128 random bits as 32 characters, the most that AES 128-bit takes
+    function randomPassword() {
+        return Array.from(crypto.getRandomValues(new Uint8Array(16)), function(byte) {
+            return byte.toString(16).padStart(2, '0');
+        }).join('');
+    }
+
+    async function encryptPdf(pdf, password, ownerPassword, level, allowed) {
         var { PDFDict, PDFHeader, PDFName } = window.PDFLib;
         var context = pdf.context;
 
         context.header = PDFHeader.forVersion(1, CIPHERS[level].minor);
         await pdf.encrypt({
             userPassword: password,
-            ownerPassword: password,
-            permissions: {
-                printing: 'highResolution',
-                modifying: false,
-                copying: false,
-                annotating: false,
-                fillingForms: false,
-                contentExtraction: false,
-                documentAssembly: false,
-                printingLowQuality: false
-            }
+            ownerPassword: ownerPassword,
+            permissions: Object.assign.apply(null, [{ contentAccessibility: true }].concat(
+                allowed.map(function(p) { return p.options; })))
         });
 
         // "1.7ext3" is not a valid file header; declare the extension in the catalog
@@ -277,8 +324,8 @@ const LockToolController = (function() {
         return pdf.save();
     }
 
-    // Throws unless the saved file uses the chosen cipher and needs the password
-    async function verifyLocked(bytes, password, level) {
+    // Throws unless the saved file uses the chosen cipher and permissions, and needs one of the passwords
+    async function verifyLocked(bytes, password, ownerPassword, level, allowed) {
         var { PDFDocument, PDFName } = window.PDFLib;
         var expected = CIPHERS[level];
         var saved = await PDFDocument.load(bytes, { ignoreEncryption: true });
@@ -298,6 +345,11 @@ const LockToolController = (function() {
             throw new Error('the saved file does not use ' + expected.label + ', so it was discarded');
         }
 
+        var flags = allowed.reduce(function(sum, p) { return sum | p.bits; }, PERMISSION_BASE);
+        if (String(read(dict, 'P')) !== String(flags)) {
+            throw new Error('the saved file does not have the chosen permissions, so it was discarded');
+        }
+
         // PDF.js takes ownership of the buffer it is given, so pass copies
         var opensWithout = await pdfjsLib.getDocument({ data: bytes.slice() }).promise.then(function(doc) {
             doc.destroy();
@@ -308,8 +360,10 @@ const LockToolController = (function() {
         if (opensWithout) {
             throw new Error('the saved file opens without a password, so it was discarded');
         }
-        var opened = await pdfjsLib.getDocument({ data: bytes.slice(), password: password }).promise;
-        opened.destroy();
+        for (var accepted of [password, ownerPassword]) {
+            var opened = await pdfjsLib.getDocument({ data: bytes.slice(), password: accepted }).promise;
+            opened.destroy();
+        }
     }
 
     async function lockPDF() {
@@ -331,21 +385,26 @@ const LockToolController = (function() {
             return;
         }
 
-        if (password.length < 4) {
-            showToast('error', 'Password must be at least 4 characters');
-            return;
-        }
-
         var encryptionLevel = parseInt(document.getElementById('encryptionLevel').value);
-        var passwordProblem = getPasswordProblem(password, encryptionLevel);
+        var chosenOwner = document.getElementById('ownerPasswordInput').value;
+        var passwordProblem = getPasswordProblem(password, encryptionLevel, 'The password to open');
+        if (!passwordProblem && chosenOwner) {
+            passwordProblem = chosenOwner === password
+                ? 'The password to change permissions must differ from the password to open'
+                : getPasswordProblem(chosenOwner, encryptionLevel, 'The password to change permissions');
+        }
         if (passwordProblem) {
             showToast('error', passwordProblem);
             return;
         }
 
         // Never leave an earlier result downloadable if this run fails
-        processedPdfBytes = null;
-        document.getElementById('lockResult').style.display = 'none';
+        clearResult();
+        var version = inputVersion;
+        var result = document.getElementById('lockResult');
+        var allowed = PERMISSIONS.filter(function(p) { return document.getElementById(p.id).checked; });
+        // Without a password of its own, anyone who can open the file could also lift the permissions
+        var ownerPassword = chosenOwner || randomPassword();
 
         var lockBtn = document.getElementById('lockPdfBtn');
         lockBtn.disabled = true;
@@ -356,13 +415,22 @@ const LockToolController = (function() {
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(currentFile);
             var pdf = await PdfLoader.load(arrayBuffer);
             
-            var lockedBytes = await encryptPdf(pdf, password, encryptionLevel);
-            await verifyLocked(lockedBytes, password, encryptionLevel);
+            var lockedBytes = await encryptPdf(pdf, password, ownerPassword, encryptionLevel, allowed);
+            await verifyLocked(lockedBytes, password, ownerPassword, encryptionLevel, allowed);
+            if (!result.isConnected) return;
+            if (version !== inputVersion) {
+                showToast('warning', 'The file or options changed. Please lock the PDF again.');
+                return;
+            }
             processedPdfBytes = lockedBytes;
-            
-            document.getElementById('lockResult').style.display = 'block';
+
+            result.style.display = 'block';
             document.getElementById('displayPassword').textContent = password;
+            document.getElementById('displayOwnerRow').style.display = chosenOwner ? '' : 'none';
+            document.getElementById('displayOwnerPassword').textContent = chosenOwner;
             document.getElementById('displayEncryption').textContent = CIPHERS[encryptionLevel].label;
+            document.getElementById('displayAllowed').textContent =
+                allowed.map(function(p) { return p.label; }).join(', ') || 'only reading';
 
             showToast('success', 'PDF locked successfully!');
 
