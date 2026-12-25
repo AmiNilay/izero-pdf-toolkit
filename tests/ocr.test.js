@@ -150,8 +150,10 @@ test('ocr tool: a slow PDF does not fill the page list of the file chosen after 
     const page = await open('/?tool=ocr-pdf');
     const result = await page.evaluate(async () => {
         const waiting = [];
-        pdfjsLib.getDocument = () => ({});
-        PdfLoader.openWithPdfJs = () => new Promise(resolve => waiting.push(numPages => resolve({ numPages })));
+        PdfLoader.openWithPdfJs = task => {
+            task.promise.catch(() => {}); // The files are not real PDFs
+            return new Promise(resolve => waiting.push(numPages => resolve({ numPages })));
+        };
         const pages = () => T.isShown('ocrPageSelectGroup') ? document.getElementById('ocrPageSelect').options.length : 0;
         const choose = async (name, type, n) => {
             T.choose('ocrFileInput', T.file(new Uint8Array(4), name, type));
