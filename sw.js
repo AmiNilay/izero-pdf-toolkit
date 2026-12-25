@@ -32,7 +32,6 @@ const STATIC_ASSETS = [
     './assets/icons/favicon_io/favicon-32x32.png',
 
     // JavaScript
-    './js/state.js?v=2.6.0',
     './js/router.js?v=2.6.0',
     './js/app.js?v=2.6.0',
 
@@ -52,7 +51,6 @@ const STATIC_ASSETS = [
     './js/core/splitEngine.js?v=2.6.0',
     './js/core/compressEngine.js?v=2.6.0',
     './js/core/imageConverter.js?v=2.6.0',
-    './js/core/imageEditorEngine.js?v=2.6.0',
     './js/core/signEngine.js?v=2.6.0',
     './js/core/metadataEngine.js?v=2.6.0',
     './js/core/ocrEngine.js?v=2.6.0',
@@ -64,7 +62,6 @@ const STATIC_ASSETS = [
     './js/core/nupEngine.js?v=2.6.0',
     './js/core/compareEngine.js?v=2.6.0',
     './js/core/batchEngine.js?v=2.6.0',
-    './js/workers/imageWorker.js',
 
     // JavaScript - UI Controllers
     './js/ui/toolCatalog.js?v=2.6.0',

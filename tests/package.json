@@ -1,0 +1,12 @@
+{
+  "name": "izero-pdf-tests",
+  "private": true,
+  "description": "Automated tests, run by GitHub Actions. Not part of the website.",
+  "scripts": {
+    "test": "node --test --test-concurrency=2",
+    "test:github": "node --test --test-concurrency=2 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./github-reporter.js --test-reporter-destination=stdout"
+  },
+  "devDependencies": {
+    "puppeteer": "^24.0.0"
+  }
+}
