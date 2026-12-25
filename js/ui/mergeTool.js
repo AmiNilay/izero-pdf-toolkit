@@ -351,10 +351,12 @@ const MergeToolController = (function() {
             var pageSize = document.getElementById('mergePageSize').value;
             var addPageNumbers = document.getElementById('addPageNumbers').checked;
             var pageNumberPosition = document.getElementById('pageNumberPosition').value;
+            var notices = [];
             var pdfBytes = await MergeEngine.mergePDFs(files, {
                 pageSize: pageSize || null,
                 addPageNumbers: addPageNumbers,
-                pageNumberPosition: pageNumberPosition
+                pageNumberPosition: pageNumberPosition,
+                onNotice: function(text) { if (!notices.includes(text)) notices.push(text); }
             });
             if (!visit.isConnected) return;
             if (version !== inputVersion) {
@@ -363,7 +365,7 @@ const MergeToolController = (function() {
             }
             mergedBytes = pdfBytes;
             document.getElementById('mergeResult').style.display = 'block';
-            document.getElementById('mergeInfo').textContent = 'Size: ' + FileHelpers.formatFileSize(pdfBytes.byteLength);
+            document.getElementById('mergeInfo').textContent = ['Size: ' + FileHelpers.formatFileSize(pdfBytes.byteLength) + (notices.length ? '.' : '')].concat(notices).join(' ');
             showToast('success', 'Successfully merged ' + files.length + ' PDFs');
         } catch (error) {
             if (!visit.isConnected) return;
