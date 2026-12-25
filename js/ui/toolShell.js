@@ -257,7 +257,7 @@ const ToolShell = (function() {
             }
             radio.addEventListener('change', function() {
                 select.value = option.value;
-                select.dispatchEvent(new Event('change', { bubbles: true }));
+                ['input', 'change'].forEach(function(type) { select.dispatchEvent(new Event(type, { bubbles: true })); });
             });
             item.append(radio, face);
             group.append(item);

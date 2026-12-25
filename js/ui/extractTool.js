@@ -24,82 +24,64 @@ const ExtractToolController = (function() {
         loadingFile = null;
         isExtracting = false;
 
-        // ✅ REMOVED: <section class="page active"> wrapper
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🔍 Extract Images from PDF</h2>
-                    <p>Extract all embedded images from a PDF document</p>
-                </div>
-
                 <div class="upload-area" id="extractUploadArea">
-                    <input type="file" style="display: none;" id="extractFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop a PDF here or click to browse</div>
-                    <div class="upload-hint">Extract images embedded in the PDF</div>
+                    <input type="file" id="extractFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Saves the pictures inside the PDF, in the size they were stored.</p>
                 </div>
 
                 <div id="extractInfo" class="file-info" style="display: none;">
                     <span id="extractFileInfo"></span>
                 </div>
 
+                <div id="extractPreview" class="preview-area" style="display: none;"></div>
+
                 <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">image_search</span>
-                        Minimum Image Size:
-                        <select id="minImageSize">
+                    <div class="field">
+                        <label for="minImageSize">Skip pictures smaller than</label>
+                        <select id="minImageSize" data-plain>
                             <option value="100">100 bytes</option>
                             <option value="1000">1 KB</option>
                             <option value="10000" selected>10 KB</option>
                             <option value="50000">50 KB</option>
                             <option value="100000">100 KB</option>
                         </select>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">image_search</span>
-                        Output Format:
+                    </div>
+                    <div class="field">
+                        <label for="extractFormat">Save as</label>
                         <select id="extractFormat">
                             <option value="image/png">PNG</option>
                             <option value="image/jpeg">JPEG</option>
                             <option value="image/webp">WebP</option>
                         </select>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">high_quality</span>
-                        Quality (JPEG and WebP):
-                        <input type="range" id="extractQuality" min="10" max="100" value="92" class="slider" disabled>
-                        <span id="extractQualityValue" class="quality-value">92%</span>
-                    </label>
+                    </div>
+                    <div class="field">
+                        <div class="field-top"><label for="extractQuality">Quality (JPEG and WebP)</label><span id="extractQualityValue">92%</span></div>
+                        <input type="range" id="extractQuality" min="10" max="100" value="92" disabled>
+                    </div>
                 </div>
 
-                <button class="btn btn-primary" id="extractBtn" disabled>
-                    <span class="material-symbols-outlined">image_search</span> Extract Images
-                </button>
+                <button type="button" class="btn btn-primary" id="extractBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">image_search</span> Extract images</button>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
                 <div id="extractResult" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>Extraction Complete!</strong>
+                            <strong>Your images are ready</strong>
                             <p id="extractInfoText"></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="downloadExtractBtn">
-                            <span class="material-symbols-outlined">download</span> Download Selected
-                        </button>
-                        <button class="btn btn-secondary" id="downloadExtractZipBtn">
-                            <span class="material-symbols-outlined">folder_zip</span> Download Selected as ZIP
-                        </button>
+                        <button type="button" class="btn btn-success" id="downloadExtractBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download selected</button>
+                        <button type="button" class="btn btn-secondary" id="downloadExtractZipBtn"><span class="material-symbols-outlined" aria-hidden="true">folder_zip</span> Download selected as ZIP</button>
                     </div>
                 </div>
-
-                <div id="extractPreview" class="preview-area" style="display: none;"></div>
             </div>
         `;
 
@@ -225,12 +207,12 @@ const ExtractToolController = (function() {
             const infoSpan = document.getElementById('extractFileInfo');
             if (infoDiv && infoSpan) {
                 infoDiv.style.display = 'block';
-                infoSpan.textContent = '📄 ' + file.name + ' (' + info.totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
+                infoSpan.textContent = file.name + ' (' + countText(info.totalPages, 'page') + ', ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
             updateExtractButton();
             
-            showToast('success', 'Loaded PDF with ' + info.totalPages + ' pages');
+            showToast('success', 'PDF loaded');
 
         } catch (error) {
             if (!visit.isConnected || file !== loadingFile) return;
@@ -254,6 +236,7 @@ const ExtractToolController = (function() {
         const version = inputVersion;
         isExtracting = true;
         updateExtractButton();
+        const buttonHtml = extractBtn.innerHTML;
         extractBtn.textContent = 'Extracting...';
 
         try {
@@ -302,7 +285,7 @@ const ExtractToolController = (function() {
                 window.showProgress(false);
                 isExtracting = false;
                 updateExtractButton();
-                extractBtn.textContent = 'Extract Images';
+                extractBtn.innerHTML = buttonHtml;
             }
         }
     }
@@ -326,7 +309,7 @@ const ExtractToolController = (function() {
             <div class="preview-header">
                 <label class="select-all-label">
                     <input type="checkbox" id="selectAllExtract" class="checkbox" checked>
-                    <span>Select All</span>
+                    <span>Select all</span>
                 </label>
                 <span id="extractSelectedCount" class="selected-count"></span>
             </div>
@@ -338,16 +321,16 @@ const ExtractToolController = (function() {
             html += `
                 <div class="preview-card">
                     <div class="card-header">
-                        <input type="checkbox" class="extract-select" data-index="${i}" aria-label="Select image ${i + 1}" checked>
+                        <input type="checkbox" class="extract-select checkbox" data-index="${i}" aria-label="Select image ${i + 1}" checked>
                         <span class="page-badge">Page ${img.page}</span>
                     </div>
-                    <div class="card-image">
-                        <img src="${url}" alt="Image ${i + 1}" loading="lazy" style="width:100%;height:120px;object-fit:contain;">
+                    <div class="card-image checker">
+                        <img src="${url}" alt="Image ${i + 1}" loading="lazy">
                     </div>
-                    <div class="card-actions">
-                        <span class="file-size">${img.width} × ${img.height}, ${FileHelpers.formatFileSize(img.size)}</span>
-                        <button class="btn btn-sm btn-primary extract-save" data-index="${i}">
-                            <span class="material-symbols-outlined">download</span> Save
+                    <span class="file-size">${img.width} × ${img.height}, ${FileHelpers.formatFileSize(img.size)}</span>
+                    <div class="card-actions one">
+                        <button type="button" class="btn btn-sm btn-secondary extract-save" data-index="${i}">
+                            <span class="material-symbols-outlined" aria-hidden="true">download</span> Save
                         </button>
                     </div>
                 </div>

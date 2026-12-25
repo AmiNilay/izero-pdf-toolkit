@@ -78,9 +78,9 @@
 .upload-hint { margin-top: 8px; font-size: 16px; color: var(--mut); text-wrap: balance; }
 .drop-more { display: none; }
 
-/* Once a file is open the zone shrinks to a slim bar that adds or replaces files */
+/* Once a file is open the zone makes room: a bar that adds or replaces files, as high as the space left */
 .desk:has(> .file-info:not([style*="display: none"]), > .file-list:not(:empty)) > .upload-area {
-    flex: none;
+    flex: 1 0 auto;
     flex-direction: row;
     order: 9;
     min-height: 84px;
@@ -90,7 +90,7 @@
 }
 .desk:has(> .file-info:not([style*="display: none"]), > .file-list:not(:empty)) > .upload-area > :not(.drop-more) { display: none; }
 .desk:has(> .file-info:not([style*="display: none"]), > .file-list:not(:empty)) > .upload-area > .drop-more { display: flex; align-items: center; gap: 16px; text-align: left; }
-.desk:has(> .file-list:not(:empty)) > .takes-many { flex: 1 0 auto; }
+.upload-area:has(> .drop-more) { max-height: 200px; }
 .drop-more .ui { width: 44px; height: 44px; padding: 11px; border-radius: 15px; background: var(--card); box-shadow: var(--sh1); }
 .drop-more b { font-weight: 700; }
 
@@ -343,7 +343,7 @@ label:has(> select.replaced) { position: relative; }
 /* The drop zone already says what to do while nothing is open */
 .preview-area:has(> .preview-placeholder:only-child) { display: none; }
 .preview-placeholder { color: var(--mut); }
-#splitPreview, #extractPreview, #converterPreview .preview-grid, .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 20px; }
+#converterPreview .preview-grid, .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 20px; }
 .preview-grid[style*="display: none"], .preview-area[style*="display: none"], .preview-section[style*="display: none"] { display: none !important; }
 
 .preview-item { position: relative; border-radius: var(--r-md); background: var(--card); box-shadow: var(--sh-sheet); transition: transform .35s var(--spring), box-shadow .35s; }
@@ -416,7 +416,7 @@ label:has(> select.replaced) { position: relative; }
 
 /* ---------- Pages of a PDF ---------- */
 
-.lock-page-grid, .remove-page-grid, .organizer-grid, .page-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 20px; }
+.lock-page-grid, .remove-page-grid, .organizer-grid, .page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 20px; }
 .lock-page-grid:empty, .remove-page-grid:empty, .page-list:empty, .page-organizer:empty { display: none; }
 #previewContainer { display: grid; gap: 18px; }
 #previewContainer[style*="display: none"] { display: none; }
@@ -444,14 +444,17 @@ label:has(> select.replaced) { position: relative; }
 .remove-page-card.selected .page-thumbnail-wrapper { box-shadow: 0 0 0 3px #DB1F58; }
 .remove-page-card.selected .page-number-badge { color: var(--proT); text-decoration: line-through; }
 .selection-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.selection-count { margin-left: auto; font-weight: 600; color: var(--mut); }
 
 /* Organize */
 .organizer-item { display: grid; gap: 8px; border-radius: 20px; cursor: grab; }
 .organizer-overlay { position: absolute; inset: 0; pointer-events: none; }
+.organizer-item.dragging { opacity: .45; }
+.organizer-item.drop-target .organizer-preview, .merge-card.drop-target .merge-page { box-shadow: 0 0 0 3px var(--c); }
 .organizer-actions { display: flex; align-items: center; justify-content: space-between; border-radius: var(--r-md); background: color-mix(in srgb, var(--c) 7%, transparent); }
-.organizer-handle { display: grid; place-items: center; width: 44px; height: 44px; color: var(--mut); }
-.organizer-delete { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 14px; color: var(--mut); background: none; }
+.organizer-handle { flex: 0 1 44px; display: grid; place-items: center; min-width: 24px; height: 44px; color: var(--mut); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.organizer-move, .organizer-delete, .merge-card .remove-file-btn { flex: 0 1 44px; display: grid; place-items: center; min-width: 28px; height: 44px; padding: 0; border: 0; border-radius: 14px; color: var(--mut); background: none; }
+.organizer-move:hover:not(:disabled) { background: var(--cw); color: var(--ct); }
+.organizer-move:disabled { opacity: .35; cursor: default; }
 .organizer-delete:hover { background: var(--proW); color: var(--proT); }
 
 /* Rotate */
@@ -459,7 +462,7 @@ label:has(> select.replaced) { position: relative; }
 .page-info { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
 .page-rotation { font-size: 14px; font-weight: 600; color: var(--mut); font-variant-numeric: tabular-nums; }
 .page-actions { display: flex; justify-content: space-between; border-radius: var(--r-md); background: color-mix(in srgb, var(--c) 7%, transparent); }
-.btn-icon { width: 44px; height: 44px; border: 0; border-radius: 14px; font-size: 20px; line-height: 1; color: var(--mut); background: none; }
+.btn-icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; font-size: 20px; line-height: 1; color: var(--mut); background: none; }
 .btn-icon:hover { background: var(--cw); color: var(--ct); }
 
 /* ---------- Tables ---------- */
@@ -511,7 +514,7 @@ label:has(> select.replaced) { position: relative; }
     .upload-area, .upload-dropzone { min-height: 340px; padding: 26px 16px 28px; border-radius: 22px; gap: 18px; }
     .upload-text { font-size: 25px; }
     .drop-art { scale: .86; margin: -8px 0; }
-    .lock-page-grid, .remove-page-grid, .organizer-grid, .page-list, .preview-grid, #splitPreview, #extractPreview { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 24px 16px; }
+    .lock-page-grid, .remove-page-grid, .organizer-grid, .page-grid, .preview-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 24px 16px; }
     .canvas-container, .crop-workspace, .viewer { padding: 14px; min-height: 0; border-radius: 22px; }
     .file-item { flex-wrap: wrap; gap: 4px 12px; }
     .file-item .file-name { flex: 1 1 calc(100% - 130px); }
@@ -520,7 +523,6 @@ label:has(> select.replaced) { position: relative; }
 @media (max-width: 560px) {
     .preview-comparison, .before-after { grid-template-columns: minmax(0, 1fr); }
     .preview-box { min-height: 180px; }
-    .selection-count { width: 100%; margin: 0; }
     .takes-one .drop-anywhere { display: none; }
 }
 
@@ -551,27 +553,112 @@ label:has(> select.replaced) { position: relative; }
 .legend .was { background: #DC2626; }
 .legend .now { background: #16A34A; }
 
-/* ---------- Bridge for tools that still carry their old inline styles ----------
-   Tools whose files are being changed elsewhere: compress, merge, extract, sign,
-   rotate, nup, flatten, split, metadata, redact. Remove this block once their markup is rewritten. */
+.desk-part, .page-list { display: grid; gap: 22px; min-width: 0; }
+.desk-part[style*="display: block"] { display: grid !important; }
+.stack { gap: 10px; }
+.stack .hint-text { margin-bottom: 8px; }
+.page-item { min-width: 0; }
 
-.desk [style*="solid var(--dp-color-ink)"]:not(canvas, img) { border: 0 !important; border-radius: 20px; }
-.desk [style*="border: 1px solid var(--dp-color-ink)"], .desk [style*="border: 2px solid var(--dp-color-ink)"] { box-shadow: 0 0 0 1px var(--line), var(--sh1); }
-.desk [style*="border-bottom: 2px solid"], .desk [style*="border-top: 2px solid"], .desk tr[style] { border-radius: 0; box-shadow: none; }
-.desk canvas[style*="solid var(--dp-color-ink)"], .desk img[style*="solid var(--dp-color-ink)"] { border: 1px solid var(--field-line) !important; border-radius: 18px; }
-.desk [style*="text-transform: uppercase"] { text-transform: none !important; letter-spacing: -.015em !important; font-size: 15px !important; }
-.desk strong[style*="text-transform: uppercase"], .desk h4[style*="text-transform: uppercase"] { font-size: 18px !important; }
-.desk .tool-main-grid { width: 100%; max-width: none !important; margin: 0 !important; }
-.desk .tool-main-grid, .desk .tool-main-grid > .upload-dropzone { flex: 1; }
-.desk .upload-dropzone[style] { border: 0 !important; border-radius: 28px; background: var(--cw) !important; }
-.desk .upload-dropzone[style*="display: none"], .desk .upload-area[style*="display: none"] { display: none !important; }
-.desk .upload-dropzone[style*="display: block"] { display: flex !important; }
-.desk :is(#nupPanel, #flattenPanel) { padding: 0 !important; background: none !important; box-shadow: none; }
-.desk [style*="height: 8px"] { height: 14px !important; overflow: hidden; }
-.desk [style*="height: 8px"] > div { border-radius: 7px; background: linear-gradient(90deg, #0B45FF, #12B4F5) !important; }
-.desk [style*="background: var(--dp-color-ink); color: #fff"], .desk [style*="background: var(--dp-color-accent); color: #ffffff"] { color: var(--ct) !important; background: var(--cw) !important; border-radius: 10px; font-size: 14px !important; }
-.desk [style*="color: #15803d"] { color: var(--conT) !important; }
-.desk :is(#signWorkspace, #redactWorkspace, #metadataWorkspace) > * + * { margin-top: 24px; }
-.desk .settings-group[style*="flex-direction: column"] { padding: 22px; border-radius: 24px; background: color-mix(in srgb, var(--card) 80%, transparent); box-shadow: 0 0 0 1px var(--line), var(--sh1); }
-.desk :is(#signWorkspace, #redactWorkspace, #metadataWorkspace) label { font-weight: 650; }
-#pdf-preview-modal { padding: 20px !important; background: var(--scrim) !important; }
+/* Merge: a sheet for each file */
+.merge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 30px 20px; padding-top: 8px; }
+.merge-card { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 0; border-radius: 16px; background: none; box-shadow: none; transition: translate .25s var(--glide); }
+.merge-card .file-name { margin-top: 14px; }
+.merge-card .file-size { order: 0; margin: 0; font-size: 14px; }
+.merge-card .organizer-actions { margin-top: 12px; }
+.merge-card .remove-file-btn { color: var(--mut); }
+.merge-page {
+    position: relative;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 6px;
+    aspect-ratio: 1 / 1.31;
+    border-radius: 16px;
+    color: var(--mut);
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--sunk);
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: box-shadow .2s;
+}
+.merge-page.ready { background: none; align-content: end; }
+.merge-page canvas { grid-area: 1 / 1; max-width: 100%; max-height: 100%; min-height: 0; border-radius: 10px; background: #FFF; box-shadow: var(--sh-sheet); animation: fade .3s both; }
+.merge-page > .material-symbols-outlined { font-size: 34px; }
+.merge-card.dragging { position: relative; z-index: 5; opacity: .85; pointer-events: none; transition: none; cursor: grabbing; }
+
+/* Compress: sizes */
+.preset-buttons.sizes { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.sizes .btn { padding-inline: 6px; font-variant-numeric: tabular-nums; }
+.size-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px auto; gap: 8px; }
+.size-row .btn { padding-inline: 18px; }
+#toolContent .size-row select { padding-left: 14px; padding-right: 34px; background-position: right 10px center; }
+
+/* Extract and split: what came out */
+.preview-grid.files, #extractPreview .preview-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+#extractPreview .card-image { cursor: default; box-shadow: 0 0 0 1px var(--line); }
+#extractPreview .card-image img { height: 150px; object-fit: contain; background: none; }
+.card-actions.one { grid-template-columns: 1fr; }
+.preview-card .file-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.no-thumb { place-items: center; font-size: 48px; color: var(--mut); }
+.no-thumb[style*="display: flex"] { display: grid !important; }
+#modal-pdf-pages { display: grid; justify-items: center; gap: 20px; width: min(860px, 100%); }
+#modal-pdf-pages canvas { max-width: 100%; height: auto; border-radius: 12px; background: #FFF; box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .6); }
+.modal-note { padding: 14px 20px; border-radius: 18px; font-weight: 600; background: var(--card); }
+
+/* Pages per sheet: a small picture of one sheet */
+.sheet-preview { display: grid; grid-template-columns: repeat(var(--columns, 2), 1fr); gap: 8px; width: min(100%, 250px); aspect-ratio: 1 / 1.414; margin: auto; padding: 14px; border-radius: 14px; background: #FFF; box-shadow: var(--sh-sheet); }
+.sheet-preview.wide { width: min(100%, 440px); aspect-ratio: 1.414; }
+.sheet-preview span { display: grid; place-items: center; min-height: 0; border-radius: 6px; font-weight: 750; font-size: 20px; color: #1746B0; background: #E6EEFF; }
+.sheet-preview.lined span { box-shadow: inset 0 0 0 1.5px #8FA9DC; }
+.desk:not(:has(> .file-info:not([style*="display: none"]))) > .sheet-preview { display: none; }
+
+.empty-row { text-align: center; color: var(--mut); }
+.table-wrap td.empty-row { font-weight: 450; }
+.desk-part h3 + .table-wrap { margin-top: 12px; }
+.result-card .issue-list { margin-top: 10px; }
+
+/* Metadata */
+.field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px; }
+.facts { display: grid; gap: 4px; padding: 18px 20px; border-radius: 20px; background: var(--sunk); font-size: 15px; line-height: 1.5; }
+#metaHiddenData { white-space: pre-line; overflow-wrap: anywhere; }
+.opt .note { font-size: 14.5px; }
+.note p + p { margin-top: 8px; }
+
+/* Sign and redact: one page to work on */
+.page-viewer { display: flex; max-height: 74vh; padding: 24px; overflow: auto; border-radius: 26px; background: var(--sunk); box-shadow: inset 0 2px 8px rgba(13, 42, 110, .12); }
+.page-stage { position: relative; flex: none; align-self: flex-start; margin: 0 auto; background: #FFF; box-shadow: var(--sh-sheet); transition: opacity .2s; }
+.page-stage > canvas:first-child { display: block; width: 100%; height: auto; }
+#redactDrawCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; touch-action: pinch-zoom; }
+#sigOverlayLayer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.more-note { display: block; }
+.more-note summary { min-height: 28px; font-weight: 700; cursor: pointer; }
+.more-note p { margin-top: 8px; }
+
+.sig-panel { gap: 10px; }
+.sig-panel .btn { width: 100%; }
+.sig-pad { display: block; width: 100%; border: 1px solid var(--field-line); border-radius: 18px; background: #FFF; box-shadow: inset 0 1px 4px rgba(13, 42, 110, .1); }
+canvas#sigPadCanvas { cursor: crosshair; touch-action: none; }
+canvas#sigTypeCanvas { height: auto; }
+#sigUploadPreviewContainer { padding: 12px; }
+#sigUploadedImg { display: block; max-width: 100%; max-height: 110px; margin: 0 auto; }
+.sig-overlay-box { position: absolute; cursor: move; user-select: none; -webkit-user-select: none; touch-action: none; pointer-events: auto; }
+.sig-overlay-box > img { display: block; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.sig-overlay-frame { position: absolute; inset: -2px; border: 1px dashed rgba(7, 23, 58, .45); border-radius: 4px; pointer-events: none; }
+.sig-overlay-box.selected { z-index: 1; }
+.sig-overlay-box.selected .sig-overlay-frame { border: 2px solid #0B62F2; }
+.sig-remove-handle, .sig-resize-handle { display: none; position: absolute; right: -28px; width: 40px; height: 40px; padding: 6px; border: 0; background: none; touch-action: none; }
+.sig-overlay-box.selected > :is(.sig-remove-handle, .sig-resize-handle) { display: block; }
+.sig-remove-handle { top: -28px; cursor: pointer; }
+.sig-remove-handle span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 18px; color: #FFF; background: #B80C40; box-shadow: 0 0 0 2px #FFF; }
+.sig-resize-handle { bottom: -28px; padding: 10px; cursor: se-resize; }
+.sig-resize-handle span { display: block; width: 20px; height: 20px; border-radius: 50%; background: #0B62F2; box-shadow: 0 0 0 3px #FFF, 0 2px 6px rgba(0, 20, 80, .5); }
+.settings-group label:has(> .replaced) { min-width: 0; }
+
+@media (max-width: 860px) {
+    .merge-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 26px 16px; }
+    .file-item.merge-card .file-name { flex: none; }
+    .page-viewer { padding: 12px; border-radius: 22px; }
+    .preview-grid.files, #extractPreview .preview-grid { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); }
+}

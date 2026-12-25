@@ -21,96 +21,69 @@ const RotateToolController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🔄 Rotate PDF</h2>
-                    <p>Rotate individual pages or the entire PDF</p>
-                </div>
-
                 <div class="upload-area" id="rotateUploadArea">
-                    <input type="file" style="display: none;" id="rotateFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop a PDF here or click to browse</div>
-                    <div class="upload-hint">Rotate PDF pages</div>
+                    <input type="file" id="rotateFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Turn every page at once, or only the ones that are sideways.</p>
                 </div>
 
                 <div id="rotateInfo" class="file-info" style="display: none;">
                     <span id="rotateFileInfo"></span>
                 </div>
 
+                <div id="pageList" class="page-list"></div>
+
                 <div class="settings-group">
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">rotate_right</span>
-                            Rotation Angle
-                        </label>
-                        <select id="rotationAngle" class="setting-select">
-                            <option value="90">90° Clockwise</option>
+                    <div class="field">
+                        <label for="rotationAngle">Turn by</label>
+                        <select id="rotationAngle">
+                            <option value="90">90° right</option>
                             <option value="180">180°</option>
-                            <option value="270">270° Clockwise (90° Counter)</option>
+                            <option value="270">90° left</option>
                         </select>
                     </div>
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">select_all</span>
-                            Apply to
-                        </label>
-                        <select id="rotationScope" class="setting-select">
-                            <option value="all">All Pages</option>
-                            <option value="specific">Specific Pages</option>
+                    <div class="field">
+                        <label for="rotationScope">Pages</label>
+                        <select id="rotationScope">
+                            <option value="all">All pages</option>
+                            <option value="specific">Some pages</option>
                         </select>
                     </div>
                 </div>
 
-                <div id="specificPagesDiv" class="settings-group" style="display: none;">
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">numbers</span>
-                            Page Numbers
-                        </label>
-                        <input type="text" id="rotatePages" class="text-input" placeholder="1,3,5-8">
-                        <div class="hint-text">Enter page numbers separated by commas or ranges (e.g., "1,3,5-8")</div>
+                <div class="settings-group" id="specificPagesDiv" style="display: none;">
+                    <div class="field">
+                        <label for="rotatePages">Page numbers</label>
+                        <input id="rotatePages" type="text" placeholder="1,3,5-8" autocomplete="off">
+                        <p class="hint-text">Separate pages with commas. 5-8 means pages 5 to 8.</p>
                     </div>
                 </div>
 
                 <div class="settings-group">
-                    <button class="btn btn-secondary" id="applyRotationBtn" disabled>
-                        <span class="material-symbols-outlined">rotate_right</span> <span id="applyRotationText">Turn All Pages</span>
-                    </button>
-                    <button class="btn btn-secondary" id="resetRotationBtn" disabled>
-                        <span class="material-symbols-outlined">refresh</span> Reset All Pages
-                    </button>
-                    <div class="hint-text">Turns the pages in the preview below. To turn a single page, use the buttons under that page.</div>
+                    <button type="button" class="btn btn-secondary" id="applyRotationBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">rotate_right</span> <span id="applyRotationText">Turn all pages</span></button>
+                    <button type="button" class="btn btn-secondary" id="resetRotationBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Reset all pages</button>
+                    <p class="hint-text">This turns the pages in the preview. The buttons under a page turn only that page.</p>
                 </div>
 
-                <button class="btn btn-primary btn-lg" id="rotatePdfBtn" disabled>
-                    <span class="material-symbols-outlined">save</span> Create Rotated PDF
-                </button>
-                <div class="hint-text">Saves the pages exactly as the preview shows them.</div>
+                <button type="button" class="btn btn-primary" id="rotatePdfBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">save</span> Create rotated PDF</button>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
                 <div id="rotateResult" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>Rotation Complete!</strong>
+                            <strong>Your rotated PDF is ready</strong>
                             <p id="rotateInfoText"></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="downloadRotateBtn">
-                            <span class="material-symbols-outlined">download</span> Download Rotated PDF
-                        </button>
-                        <button class="btn btn-secondary" id="rotateAgainBtn">
-                            <span class="material-symbols-outlined">refresh</span> Rotate Another PDF
-                        </button>
+                        <button type="button" class="btn btn-success" id="downloadRotateBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download rotated PDF</button>
+                        <button type="button" class="btn btn-secondary" id="rotateAgainBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Rotate another PDF</button>
                     </div>
                 </div>
-
-                <div id="pageList" class="page-list"></div>
             </div>
         `;
 
@@ -190,7 +163,7 @@ const RotateToolController = (function() {
                 document.getElementById('specificPagesDiv').style.display = 
                     this.value === 'specific' ? 'block' : 'none';
                 document.getElementById('applyRotationText').textContent =
-                    this.value === 'specific' ? 'Turn These Pages' : 'Turn All Pages';
+                    this.value === 'specific' ? 'Turn these pages' : 'Turn all pages';
             });
         }
 
@@ -228,7 +201,7 @@ const RotateToolController = (function() {
             var infoSpan = document.getElementById('rotateFileInfo');
             if (infoDiv && infoSpan) {
                 infoDiv.style.display = 'block';
-                infoSpan.textContent = '📄 ' + file.name + ' (' + totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
+                infoSpan.textContent = file.name + ' (' + totalPages + ' page' + (totalPages === 1 ? '' : 's') + ', ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
             for (var i = 1; i <= totalPages; i++) {
@@ -238,7 +211,7 @@ const RotateToolController = (function() {
             renderPageList();
             updateButtons();
             
-            showToast('success', 'Loaded PDF with ' + totalPages + ' pages');
+            showToast('success', 'PDF loaded');
 
         } catch (error) {
             if (!visit.isConnected || version !== inputVersion) return;
@@ -251,22 +224,22 @@ const RotateToolController = (function() {
         var list = document.getElementById('pageList');
         if (!list) return;
 
-        var html = '<div class="page-section-header"><h4>Pages Preview</h4><span class="hint-text">The buttons under a page turn only that page</span></div><div class="page-grid">';
+        var html = '<div class="panel-head"><h2>Preview</h2><span>The buttons turn one page</span></div><div class="page-grid">';
         
         for (var i = 1; i <= totalPages; i++) {
             html += `
                 <div class="page-item" id="page-item-${i}" data-page="${i}">
                     <div class="page-preview-container">
-                        <canvas id="page-canvas-${i}" class="page-canvas" style="max-width: 100%;"></canvas>
+                        <canvas id="page-canvas-${i}" class="page-canvas"></canvas>
                     </div>
                     <div class="page-info">
                         <div class="page-number">Page ${i}</div>
                         <div class="page-rotation" id="page-rotation-${i}">0°</div>
                     </div>
                     <div class="page-actions">
-                        <button class="btn-icon rotate-btn" data-page="${i}" data-angle="90" title="Turn page ${i} right" aria-label="Turn page ${i} right">↻</button>
-                        <button class="btn-icon rotate-btn" data-page="${i}" data-angle="-90" title="Turn page ${i} left" aria-label="Turn page ${i} left">↺</button>
-                        <button class="btn-icon btn-reset" data-page="${i}" title="Reset page ${i}" aria-label="Reset page ${i}">✕</button>
+                        <button class="btn-icon rotate-btn" data-page="${i}" data-angle="90" title="Turn page ${i} right" aria-label="Turn page ${i} right"><span class="material-symbols-outlined" aria-hidden="true">rotate_right</span></button>
+                        <button class="btn-icon rotate-btn" data-page="${i}" data-angle="-90" title="Turn page ${i} left" aria-label="Turn page ${i} left"><span class="material-symbols-outlined" aria-hidden="true">rotate_left</span></button>
+                        <button class="btn-icon btn-reset" data-page="${i}" title="Reset page ${i}" aria-label="Reset page ${i}"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
                     </div>
                 </div>
             `;
@@ -388,6 +361,7 @@ const RotateToolController = (function() {
         var version = inputVersion;
         isRotating = true;
         updateButtons();
+        var buttonHtml = rotateBtn.innerHTML;
         rotateBtn.textContent = 'Rotating...';
 
         try {
@@ -435,7 +409,7 @@ const RotateToolController = (function() {
                 window.showProgress(false);
                 isRotating = false;
                 updateButtons();
-                rotateBtn.textContent = 'Create Rotated PDF';
+                rotateBtn.innerHTML = buttonHtml;
             }
         }
     }

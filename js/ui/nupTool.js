@@ -1,6 +1,5 @@
 /**
  * iZeroPDF - N-Up Multi-Page Imposition Tool UI Controller
- * Swiss Minimalist Design System
  */
 
 function renderNupTool() {
@@ -18,116 +17,75 @@ function renderNupTool() {
     let inputVersion = 0; // Changes with the file and settings, so late results can be recognised
 
     container.innerHTML = `
-        <div class="tool-workspace">
-            <div class="tool-header">
-                <button class="btn btn-secondary btn-sm" id="backToHomeBtn">
-                    <span class="material-symbols-outlined">arrow_back</span> Back
-                </button>
-                <div class="tool-title-group">
-                    <span class="tool-index">07 / IMPOSITION</span>
-                    <h2>N-Up Multi-Page Imposition</h2>
-                    <p>Combine multiple PDF pages onto a single sheet of paper for compact printing, handouts, and cheat sheets.</p>
-                </div>
-            </div>
-
-            <div class="tool-main-grid" style="display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 960px; margin: 0 auto;">
-                <!-- Upload Dropzone -->
-                <div class="upload-dropzone" id="nupDropzone" style="border: 2px dashed var(--dp-color-ink); padding: 48px 24px; text-align: center; cursor: pointer; background: var(--dp-color-surface);">
-                    <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 12px; display: block;">grid_view</span>
-                    <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Select PDF for Multi-Page Imposition</h3>
-                    <p style="font-size: 14px; opacity: 0.7; margin-bottom: 16px;">Fast, private, in-browser layout generation without cloud servers.</p>
-                    <div class="upload-text" style="font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 8px;">Drop your PDF here or click to browse</div>
-                    <input type="file" id="nupFileInput" accept=".pdf,application/pdf" style="display: none;">
+            <div class="tool-page">
+                <div class="upload-area" id="nupDropzone">
+                    <input type="file" id="nupFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Print 2, 4, 6 or 8 pages on each sheet.</p>
                 </div>
 
-                <!-- Imposition Settings Panel -->
-                <div id="nupPanel" style="display: none; border: 2px solid var(--dp-color-ink); padding: 24px; background: var(--dp-color-ground);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 16px; margin-bottom: 20px;">
-                        <div>
-                            <strong id="pdfFileName" style="font-size: 16px; display: block;">document.pdf</strong>
-                            <span id="pdfFileSummary" style="font-size: 13px; opacity: 0.7;">0 pages detected</span>
-                        </div>
-                        <button class="btn btn-secondary btn-sm" id="changeFileBtn">Change File</button>
+                <div id="nupFileInfo" class="file-info" style="display: none;">
+                    <div class="file-text"><strong id="pdfFileName"></strong><span id="pdfFileSummary"></span></div>
+                    <button type="button" class="remove-file-btn" id="changeFileBtn" aria-label="Remove this file" title="Remove this file"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+                </div>
+
+                <div class="sheet-preview" id="nupSketch" aria-hidden="true"></div>
+
+                <div class="settings-group" id="nupPanel">
+                    <div class="field">
+                        <label for="nupSelect">Pages on each sheet</label>
+                        <select id="nupSelect">
+                            <option value="2">2</option>
+                            <option value="4" selected>4</option>
+                            <option value="6">6</option>
+                            <option value="8">8</option>
+                        </select>
                     </div>
-
-                    <!-- Configuration Grid -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 24px;">
-                        <div>
-                            <label style="display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Pages Per Sheet</label>
-                            <select id="nupSelect" style="width: 100%; padding: 10px; border: 2px solid var(--dp-color-ink); background: var(--dp-color-ground); font-weight: 700;">
-                                <option value="2">2 Pages Per Sheet (2-Up)</option>
-                                <option value="4" selected>4 Pages Per Sheet (4-Up)</option>
-                                <option value="6">6 Pages Per Sheet (6-Up)</option>
-                                <option value="8">8 Pages Per Sheet (8-Up)</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label style="display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Sheet Orientation</label>
-                            <select id="orientationSelect" style="width: 100%; padding: 10px; border: 2px solid var(--dp-color-ink); background: var(--dp-color-ground); font-weight: 700;">
-                                <option value="landscape" selected>Landscape (Recommended)</option>
-                                <option value="portrait">Portrait</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label style="display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Target Paper Size</label>
-                            <select id="paperSizeSelect" style="width: 100%; padding: 10px; border: 2px solid var(--dp-color-ink); background: var(--dp-color-ground); font-weight: 700;">
-                                <option value="A4" selected>A4 (210 x 297 mm)</option>
-                                <option value="Letter">US Letter (8.5 x 11 in)</option>
-                                <option value="Legal">US Legal (8.5 x 14 in)</option>
-                            </select>
-                        </div>
+                    <div class="field">
+                        <label for="orientationSelect">Sheet direction</label>
+                        <select id="orientationSelect">
+                            <option value="landscape" selected>Landscape</option>
+                            <option value="portrait">Portrait</option>
+                        </select>
                     </div>
-
-                    <!-- Options Checkbox -->
-                    <div style="background: var(--dp-color-surface); padding: 14px 18px; border: 1px solid var(--dp-color-ink); margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
-                        <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; cursor: pointer;">
-                            <input type="checkbox" id="drawBordersCheckbox" checked style="width: 16px; height: 16px;">
-                            <span>Draw subtle outline borders around each sub-page</span>
-                        </label>
-                        <span id="calculatedSheetsBadge" style="font-size: 12px; font-weight: 700; background: var(--dp-color-ink); color: #fff; padding: 4px 8px;">
-                            Yields 1 Sheet
-                        </span>
+                    <div class="field">
+                        <label for="paperSizeSelect">Paper size</label>
+                        <select id="paperSizeSelect">
+                            <option value="A4" selected>A4</option>
+                            <option value="Letter">Letter</option>
+                            <option value="Legal">Legal</option>
+                        </select>
                     </div>
+                    <label><input type="checkbox" id="drawBordersCheckbox" checked> Draw a thin line around each page</label>
+                    <div class="estimate-box" role="status"><span id="calculatedSheetsBadge">Open a PDF to see how many sheets you need</span></div>
+                </div>
 
-                    <!-- Progress Rail -->
-                    <div id="nupProgressContainer" style="display: none; margin-bottom: 20px;">
-                        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
-                            <span id="nupProgressStatus">Imposing pages...</span>
-                            <span id="nupProgressPercent">0%</span>
-                        </div>
-                        <div style="height: 8px; width: 100%; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink);">
-                            <div id="nupProgressBar" style="height: 100%; width: 0%; background: var(--dp-color-ink); transition: width 0.15s ease;"></div>
+                <button type="button" class="btn btn-primary" id="startNupBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">dashboard</span> Create sheets</button>
+
+                <div class="progress-container" id="nupProgressContainer" role="status">
+                    <div class="progress-bar" id="nupProgressBar"></div>
+                    <div class="progress-text"><span id="nupProgressStatus">Placing pages...</span> <span id="nupProgressPercent">0%</span></div>
+                </div>
+
+                <div id="nupResultPanel" class="result-section" style="display: none;">
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                        <div>
+                            <strong>Your sheets are ready</strong>
+                            <p id="resultSummaryText"></p>
                         </div>
                     </div>
-
-                    <div style="display: flex; justify-content: flex-end; gap: 12px;">
-                        <button class="btn btn-primary" id="startNupBtn" style="min-width: 200px;">
-                            <span class="material-symbols-outlined">dashboard</span> Generate Imposed PDF
-                        </button>
-                    </div>
-
-                    <!-- Result Panel -->
-                    <div id="nupResultPanel" style="display: none; margin-top: 24px; padding: 16px; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <span style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #15803d; display: block;">✔ Imposition Complete</span>
-                            <span id="resultSummaryText" style="font-size: 13px; opacity: 0.85;">Multi-page document ready.</span>
-                        </div>
-                        <button class="btn btn-primary" id="downloadNupBtn">
-                            <span class="material-symbols-outlined">download</span> Download Imposed PDF
-                        </button>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-success" id="downloadNupBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download PDF</button>
                     </div>
                 </div>
             </div>
-        </div>
-    `;
+        `;
 
     // Elements
-    const backBtn = document.getElementById('backToHomeBtn');
     const dropzone = document.getElementById('nupDropzone');
     const fileInput = document.getElementById('nupFileInput');
-    const browseBtn = document.getElementById('browseBtn');
+    const fileInfo = document.getElementById('nupFileInfo');
+    const sketch = document.getElementById('nupSketch');
     const panel = document.getElementById('nupPanel');
     const changeFileBtn = document.getElementById('changeFileBtn');
     const nupSelect = document.getElementById('nupSelect');
@@ -151,25 +109,20 @@ function renderNupTool() {
         resultPanel.style.display = 'none';
     }
 
-    backBtn.addEventListener('click', () => {
-        if (typeof Router !== 'undefined') Router.navigate('home');
-    });
-
-    if (browseBtn) browseBtn.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('click', () => fileInput.click());
 
     dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropzone.style.background = '#e5e5e5';
+        dropzone.classList.add('dragover');
     });
 
     dropzone.addEventListener('dragleave', () => {
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
     });
 
     dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             handleFileSelect(e.dataTransfer.files[0]);
         }
@@ -179,20 +132,35 @@ function renderNupTool() {
         if (e.target.files && e.target.files[0]) {
             handleFileSelect(e.target.files[0]);
         }
+        fileInput.value = ''; // So the same file can be picked again
     });
 
     changeFileBtn.addEventListener('click', () => {
         currentFile = null;
         clearResult();
-        fileInput.value = '';
-        panel.style.display = 'none';
-        dropzone.style.display = 'block';
+        fileInfo.style.display = 'none';
+        startBtn.disabled = true;
+        updateYieldBadge();
     });
 
+    /** A small picture of one sheet with the chosen settings */
+    function updateSketch() {
+        const n = parseInt(nupSelect.value, 10);
+        const wide = orientationSelect.value === 'landscape';
+        const columns = (wide ? { 2: 2, 4: 2, 6: 3, 8: 4 } : { 2: 1, 4: 2, 6: 2, 8: 2 })[n]; // As NupEngine lays them out
+        sketch.className = 'sheet-preview' + (wide ? ' wide' : '') + (drawBordersCheckbox.checked ? ' lined' : '');
+        sketch.style.setProperty('--columns', columns);
+        sketch.innerHTML = Array.from({ length: n }, (_, i) => `<span>${i + 1}</span>`).join('');
+    }
+
     function updateYieldBadge() {
+        if (!currentFile) {
+            calculatedSheetsBadge.textContent = 'Open a PDF to see how many sheets you need';
+            return;
+        }
         const n = parseInt(nupSelect.value, 10);
         const sheets = Math.ceil(pageCount / n) || 1;
-        calculatedSheetsBadge.textContent = `${pageCount} Pages → ${sheets} Sheet${sheets === 1 ? '' : 's'}`;
+        calculatedSheetsBadge.textContent = `${pageCount} page${pageCount === 1 ? '' : 's'} on ${sheets} sheet${sheets === 1 ? '' : 's'}`;
     }
 
     nupSelect.addEventListener('change', () => {
@@ -204,12 +172,16 @@ function renderNupTool() {
     });
 
     [nupSelect, orientationSelect, paperSizeSelect, drawBordersCheckbox].forEach(input => {
-        input.addEventListener('change', clearResult);
+        input.addEventListener('change', () => {
+            clearResult();
+            updateSketch();
+        });
     });
+    updateSketch();
 
     async function handleFileSelect(file) {
         if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-            alert('Please select a valid PDF document.');
+            showToast('error', 'Please choose a PDF file.');
             return;
         }
 
@@ -224,17 +196,16 @@ function renderNupTool() {
         } catch (err) {
             if (version !== inputVersion || !panel.isConnected) return;
             console.error('N-Up error:', err);
-            fileInput.value = '';
-            alert('Could not open this PDF: ' + err.message);
+            showToast('error', 'Could not open this PDF: ' + err.message);
             return;
         }
 
         currentFile = file;
         document.getElementById('pdfFileName').textContent = file.name;
-        document.getElementById('pdfFileSummary').textContent = `${pageCount} pages detected`;
+        document.getElementById('pdfFileSummary').textContent = `${pageCount} page${pageCount === 1 ? '' : 's'}, ${FileHelpers.formatFileSize(file.size)}`;
         updateYieldBadge();
-        dropzone.style.display = 'none';
-        panel.style.display = 'block';
+        fileInfo.style.display = 'flex';
+        startBtn.disabled = false;
     }
 
     startBtn.addEventListener('click', async () => {
@@ -268,26 +239,26 @@ function renderNupTool() {
 
             if (!panel.isConnected) return;
             if (version !== inputVersion) {
-                if (currentFile) showToast('info', 'File or settings changed. Generate again.');
+                if (currentFile) showToast('info', 'File or settings changed. Create the sheets again.');
                 return;
             }
 
             imposedPdfBytes = bytes;
             const sheets = Math.ceil(pageCount / nup);
-            let summary = `Generated ${sheets} sheet${sheets === 1 ? '' : 's'} (${nup}-Up) ready for printing.`;
+            let summary = `${sheets} sheet${sheets === 1 ? '' : 's'} with up to ${nup} pages each.`;
             if (lost.annotations) summary += ` Comments or form fields that could not be drawn: ${lost.annotations}.`;
             if (lost.links) summary += ' Links are no longer clickable.';
             resultSummaryText.textContent = summary;
-            resultPanel.style.display = 'flex';
+            resultPanel.style.display = 'block';
             if (typeof window.incrementFileCount === 'function') {
                 window.incrementFileCount();
             }
         } catch (err) {
             if (!panel.isConnected) return;
             console.error('N-Up error:', err);
-            alert('Error generating imposed PDF: ' + err.message);
+            showToast('error', 'Could not create the sheets: ' + err.message);
         } finally {
-            startBtn.disabled = false;
+            startBtn.disabled = !currentFile;
             progressContainer.style.display = 'none';
         }
     });

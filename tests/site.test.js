@@ -17,16 +17,18 @@ test('all scripts have valid syntax', () => {
 });
 
 test('every file of the offline cache exists, and every script of the page is in it', () => {
-    const cached = [...read('sw.js').split('];')[0].matchAll(/^\s*'(\/[^']*)'/gm)].map(match => match[1]);
+    const cached = [...read('sw.js').split('];')[0].matchAll(/^\s*'\.\/([^']*)'/gm)].map(match => match[1]);
     assert.ok(cached.length > 40);
-    assert.deepEqual(cached.filter(name => name !== '/' && !exists(name)), []);
-    const scripts = [...read('index.html').matchAll(/<script src="(js\/[^"]+)"/g)].map(match => '/' + match[1]);
+    assert.deepEqual(cached.filter(name => name && !exists(name.split('?')[0])), []);
+    const scripts = [...read('index.html').matchAll(/<script src="(js\/[^"]+)"/g)].map(match => match[1]);
+    // Including ?v=, or a returning visitor gets a new page with old scripts
+    assert.ok(scripts.length > 40);
     assert.deepEqual(scripts.filter(name => !cached.includes(name)), []);
 });
 
 test('every script in js/ is loaded by the page', () => {
     const html = read('index.html');
-    assert.deepEqual(listJs('js').filter(name => !html.includes(`src="${name}"`)), []);
+    assert.deepEqual(listJs('js').filter(name => !html.includes(`src="${name}?v=`)), []);
 });
 
 for (const page of pages) {

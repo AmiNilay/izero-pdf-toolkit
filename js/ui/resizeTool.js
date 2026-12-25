@@ -193,7 +193,6 @@ const ResizeToolController = (function() {
             var preview = document.getElementById('originalPreview');
             if (preview) {
                 var img = FileHelpers.createPreviewImage(file);
-                img.style.cssText = 'max-width:100%;max-height:300px;border-radius:var(--md-shape-small);';
                 preview.innerHTML = '';
                 preview.appendChild(img);
             }

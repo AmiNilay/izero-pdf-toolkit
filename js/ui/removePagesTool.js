@@ -20,16 +20,9 @@ const RemovePagesToolController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🗑️ Remove Pages</h2>
-                    <p>Select pages to remove from your PDF</p>
-                </div>
-
                 <div class="upload-area" id="removeUploadArea">
-                    <input type="file" style="display: none;" id="removeFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop a PDF here or click to browse</div>
-                    <div class="upload-hint">Select pages to delete</div>
+                    <input type="file" id="removeFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">You pick the pages to delete on the next screen.</p>
                 </div>
 
                 <div id="removeFileInfo" class="file-info" style="display: none;">
@@ -37,38 +30,36 @@ const RemovePagesToolController = (function() {
                 </div>
 
                 <div id="selectionControls" class="selection-controls" style="display: none;">
-                    <button class="btn btn-sm btn-secondary" id="selectAllBtn">Select All</button>
-                    <button class="btn btn-sm btn-secondary" id="deselectAllBtn">Deselect All</button>
-                    <button class="btn btn-sm btn-secondary" id="invertBtn">Invert Selection</button>
-                    <span class="selection-count" id="selectionCount">0 pages selected for removal</span>
+                    <button type="button" class="btn btn-sm btn-secondary" id="selectAllBtn">Select all</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="deselectAllBtn">Select none</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="invertBtn">Swap selection</button>
                 </div>
 
                 <div id="pageGrid" class="remove-page-grid"></div>
 
-                <button class="btn btn-primary btn-lg" id="removePagesBtn" disabled style="margin-top: 20px;">
-                    <span class="material-symbols-outlined">delete</span> Remove Selected Pages
-                </button>
+                <div class="settings-group">
+                    <p class="hint-text">Click the pages you don't need. The others stay as they are, in the same order.</p>
+                    <div class="estimate-box" role="status"><span class="selection-count" id="selectionCount">0 pages selected for removal</span></div>
+                </div>
 
-                <div class="progress-container">
+                <button type="button" class="btn btn-primary" id="removePagesBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">delete</span> Remove selected pages</button>
+
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
                 <div id="removeResult" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>Pages Removed Successfully!</strong>
+                            <strong>Your PDF is ready</strong>
                             <p id="removeInfoText"></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="downloadRemoveBtn">
-                            <span class="material-symbols-outlined">download</span> Download PDF
-                        </button>
-                        <button class="btn btn-secondary" id="removeAgainBtn">
-                            <span class="material-symbols-outlined">refresh</span> Start Over
-                        </button>
+                        <button type="button" class="btn btn-success" id="downloadRemoveBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download PDF</button>
+                        <button type="button" class="btn btn-secondary" id="removeAgainBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Start over</button>
                     </div>
                 </div>
             </div>
@@ -168,7 +159,7 @@ const RemovePagesToolController = (function() {
             var details = document.getElementById('removeFileDetails');
             if (infoDiv && details) {
                 infoDiv.style.display = 'block';
-                details.textContent = '📄 ' + file.name + ' (' + totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
+                details.textContent = file.name + ' (' + totalPages + ' page' + (totalPages === 1 ? '' : 's') + ', ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
             document.getElementById('selectionControls').style.display = 'flex';
@@ -192,9 +183,9 @@ const RemovePagesToolController = (function() {
             html += `
                 <div class="remove-page-card" data-page="${i}" role="button" tabindex="0" aria-pressed="false" aria-label="Remove page ${i}" onclick="RemovePagesToolController.togglePage(${i})">
                     <div class="page-thumbnail-wrapper">
-                        <canvas id="canvas-page-${i}" class="page-canvas" style="max-width: 100%;"></canvas>
+                        <canvas id="canvas-page-${i}" class="page-canvas"></canvas>
                         <div class="selection-overlay" id="overlay-page-${i}" style="display: none;">
-                            <span class="material-symbols-outlined">delete</span>
+                            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                         </div>
                     </div>
                     <div class="page-number-badge">Page ${i}</div>
@@ -329,6 +320,7 @@ const RemovePagesToolController = (function() {
         var removedCount = pagesToRemove.size;
         isRemoving = true;
         updateRemoveButton();
+        var buttonHtml = removeBtn.innerHTML;
         removeBtn.textContent = 'Processing...';
 
         try {
@@ -359,7 +351,7 @@ const RemovePagesToolController = (function() {
             
             document.getElementById('removeResult').style.display = 'block';
             document.getElementById('removeInfoText').textContent = 
-                'Removed ' + removedCount + ' page(s). ' + pagesToKeep.length + ' page(s) remaining.';
+                'Removed ' + removedCount + (removedCount === 1 ? ' page. ' : ' pages. ') + pagesToKeep.length + (pagesToKeep.length === 1 ? ' page' : ' pages') + ' left.';
 
             showToast('success', 'Pages removed successfully!');
 
@@ -371,7 +363,7 @@ const RemovePagesToolController = (function() {
             if (visit.isConnected) {
                 isRemoving = false;
                 updateRemoveButton();
-                removeBtn.textContent = 'Remove Selected Pages';
+                removeBtn.innerHTML = buttonHtml;
             }
         }
     }

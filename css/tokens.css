@@ -96,32 +96,3 @@
 .shr { --c: var(--shr); --c2: var(--shr2); --ct: var(--shrT); --cw: var(--shrW); --g: url(#gshr); }
 .pro { --c: var(--pro); --c2: var(--pro2); --ct: var(--proT); --cw: var(--proW); --g: url(#gpro); }
 .img { --c: var(--img); --c2: var(--img2); --ct: var(--imgT); --cw: var(--imgW); --g: url(#gimg); }
-
-/* Names used by inline styles and scripts in some tools */
-:root {
-    --dp-color-ink: var(--ink);
-    --dp-color-ground: var(--card);
-    --dp-color-surface: var(--sunk);
-    --dp-color-accent: var(--pri);
-    --md-error: var(--proT);
-    --md-surface: var(--card);
-    --md-surface-variant: var(--sunk);
-    --md-on-surface: var(--ink);
-    --md-on-surface-variant: var(--mut);
-    --md-on-background: var(--ink);
-    --md-outline-variant: var(--line);
-    --md-primary-container: var(--orgW);
-    --md-on-primary-container: var(--orgT);
-    --md-secondary-container: var(--conW);
-    --md-on-secondary-container: var(--conT);
-    --md-tertiary-container: var(--imgW);
-    --md-on-tertiary-container: var(--imgT);
-    --md-shape-small: 12px;
-    --md-shape-medium: 16px;
-    --md-sys-color-primary: var(--pri);
-    --md-sys-color-outline: var(--mut);
-    --md-sys-color-outline-variant: var(--line);
-    --md-sys-color-on-surface: var(--ink);
-    --md-sys-color-on-surface-variant: var(--mut);
-    --md-sys-color-surface-container: var(--sunk);
-}

@@ -1,7 +1,6 @@
 ﻿/**
  * Sign PDF - UI Controller
  * Interactive Signature Creation, Positioning, and Stamping
- * Swiss Minimalist Design System Compliant
  */
 
 const SignToolController = (function() {
@@ -51,153 +50,93 @@ const SignToolController = (function() {
         resetState();
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>✍️ Sign PDF</h2>
-                    <p>Draw, type or upload your signature and place it anywhere on your PDF. This adds a picture of your signature, not a certificate-based digital signature</p>
-                </div>
-
                 <div class="upload-area" id="signUploadArea">
-                    <input type="file" style="display: none;" id="signFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">draw</div>
-                    <div class="upload-text">Drop your PDF here or click to browse</div>
-                    <div class="upload-hint">Upload a PDF document to sign</div>
+                    <input type="file" id="signFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Draw, type or upload your signature, then place it on any page.</p>
                 </div>
 
-                <div id="signWorkspace" style="display: none;">
-                    <div class="file-info" id="signFileInfo">
-                        <span id="signFileName"></span>
+                <div class="file-info" id="signFileInfo" style="display: none;">
+                    <span id="signFileName"></span>
+                </div>
+
+                <div id="signWorkspace" class="desk-part" style="display: none;">
+                    <div class="panel-head">
+                        <div class="pager">
+                            <button type="button" class="btn btn-secondary" id="sigPrevPageBtn" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+                            <span id="sigPageIndicator" role="status">Page 1 / 1</span>
+                            <button type="button" class="btn btn-secondary" id="sigNextPageBtn" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                        </div>
+                        <div class="pill-row">
+                            <button type="button" class="btn btn-secondary btn-sm" id="sigPlaceAgainBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">add</span> Add to this page</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="sigUndoBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">undo</span> Undo</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="sigRemoveBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">delete</span> Remove</button>
+                        </div>
                     </div>
+                    <p class="hint-text">Drag a signature to move it, and drag its corner to resize it. Add as many as you need, on any page.</p>
 
-                    <!-- Step 1: Signature Creation -->
-                    <div class="settings-group" style="flex-direction: column; align-items: stretch;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
-                            <strong style="text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px;">1. Create Signature</strong>
-                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                                <button type="button" class="btn btn-sm btn-primary" id="sigTabDraw" aria-pressed="true">Draw</button>
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigTabType" aria-pressed="false">Type</button>
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigTabUpload" aria-pressed="false">Upload Image</button>
-                            </div>
-                        </div>
-
-                        <!-- Panel: Draw -->
-                        <div id="sigPanelDraw" style="display: flex; flex-direction: column; gap: 12px;">
-                            <canvas id="sigPadCanvas" aria-label="Draw your signature here" style="background: #ffffff; border: 2px solid var(--dp-color-ink); cursor: crosshair; touch-action: none; width: 100%; max-width: 500px; height: ${PAD_HEIGHT}px; display: block;"></canvas>
-                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigClearBtn">
-                                    <span class="material-symbols-outlined">refresh</span> Clear
-                                </button>
-                                <button type="button" class="btn btn-sm btn-primary" id="sigUseDrawnBtn">
-                                    <span class="material-symbols-outlined">check</span> Use This Signature
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Panel: Type -->
-                        <div id="sigPanelType" style="display: none; flex-direction: column; gap: 12px;">
-                            <input type="text" id="sigTextInput" class="text-input" aria-label="Your name" placeholder="Type your full name..." style="width: 100%; max-width: 400px;">
-                            <canvas id="sigTypeCanvas" width="1500" height="360" style="background: #ffffff; border: 2px solid var(--dp-color-ink); width: 100%; max-width: 500px; height: auto; display: block;"></canvas>
-                            <div>
-                                <button type="button" class="btn btn-sm btn-primary" id="sigUseTypedBtn">
-                                    <span class="material-symbols-outlined">check</span> Use This Signature
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Panel: Upload -->
-                        <div id="sigPanelUpload" style="display: none; flex-direction: column; gap: 12px;">
-                            <input type="file" style="display: none;" id="sigImageUploadInput" accept="image/png,image/jpeg,image/webp">
-                            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigChooseImageBtn">
-                                    <span class="material-symbols-outlined">image</span> Choose Image
-                                </button>
-                                <span style="font-size: 13px; opacity: 0.8;">PNG, JPEG or WebP. A transparent background is kept.</span>
-                            </div>
-                            <div id="sigUploadPreviewContainer" style="display: none;">
-                                <img id="sigUploadedImg" alt="Your signature image" style="max-width: 250px; max-height: 100px; border: 2px solid var(--dp-color-ink); background: #ffffff; padding: 4px; display: block;">
-                            </div>
-                            <div>
-                                <button type="button" class="btn btn-sm btn-primary" id="sigUseUploadedBtn" disabled>
-                                    <span class="material-symbols-outlined">check</span> Use This Signature
-                                </button>
-                            </div>
-                        </div>
-
-                        <div id="sigConfirmedNotice" style="display: none; margin-top: 10px; padding: 10px 14px; background: var(--dp-color-surface); border: 2px solid var(--dp-color-accent); font-weight: 700; font-size: 13px; text-transform: uppercase;">
-                            <span class="material-symbols-outlined" style="vertical-align: middle; color: var(--dp-color-accent); margin-right: 6px;">check_circle</span>
-                            Signature added! Now position it on the document below.
+                    <div id="sigPageScroller" class="page-viewer">
+                        <div id="pdfViewportWrapper" class="page-stage">
+                            <canvas id="pdfRenderCanvas"></canvas>
+                            <!-- Exactly the page area. Holds a draggable box per signature, see rebuildBoxes -->
+                            <div id="sigOverlayLayer"></div>
                         </div>
                     </div>
 
-                    <!-- Step 2: Placement on Document -->
-                    <div class="settings-group" style="flex-direction: column; align-items: stretch;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
-                            <strong style="text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px;">2. Position on Document</strong>
-                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigPrevPageBtn" aria-label="Previous page">
-                                    <span class="material-symbols-outlined">arrow_back</span>
-                                </button>
-                                <span id="sigPageIndicator" style="font-family: monospace; font-size: 13px; font-weight: 700;">Page 1 / 1</span>
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigNextPageBtn" aria-label="Next page">
-                                    <span class="material-symbols-outlined">arrow_forward</span>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigPlaceAgainBtn" disabled>
-                                    <span class="material-symbols-outlined">add</span> Add to This Page
-                                </button>
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigUndoBtn" disabled>
-                                    <span class="material-symbols-outlined">undo</span> Undo
-                                </button>
-                                <button type="button" class="btn btn-sm btn-secondary" id="sigRemoveBtn" disabled>
-                                    <span class="material-symbols-outlined">delete</span> Remove
-                                </button>
-                            </div>
-                        </div>
+                    <!-- Signed pages, each a button that opens the page -->
+                    <div id="sigPageSummary" class="pill-row" role="group" aria-label="Pages with signatures" style="display: none;"></div>
+                </div>
 
-                        <p style="font-size: 13px; opacity: 0.8; margin-bottom: 14px;">
-                            Drag a signature to move it and drag its corner to resize it. You can add as many as you need, on any page.
-                        </p>
-
-                        <!-- PDF Page Viewport with Overlay Container -->
-                        <div id="sigPageScroller" style="overflow: auto; max-height: 70vh; background: var(--dp-color-surface); border: 2px solid var(--dp-color-ink); padding: 20px; display: flex; justify-content: center;">
-                            <div id="pdfViewportWrapper" style="position: relative; flex-shrink: 0; align-self: flex-start; background: #ffffff; box-shadow: 0 4px 16px rgba(0,0,0,0.15);">
-                                <canvas id="pdfRenderCanvas" style="display: block; width: 100%; height: auto;"></canvas>
-
-                                <!-- Exactly the page area. Holds a draggable box per signature, see rebuildBoxes -->
-                                <div id="sigOverlayLayer" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></div>
-                            </div>
-                        </div>
-
-                        <!-- Signed pages, each a button that opens the page -->
-                        <div id="sigPageSummary" role="group" aria-label="Pages with signatures" style="display: none; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px;"></div>
+                <div class="settings-group">
+                    <span class="settings-label">Your signature</span>
+                    <div class="mode-toggle" role="group" aria-label="Your signature">
+                        <button type="button" class="btn active" id="sigTabDraw" aria-pressed="true">Draw</button>
+                        <button type="button" class="btn" id="sigTabType" aria-pressed="false">Type</button>
+                        <button type="button" class="btn" id="sigTabUpload" aria-pressed="false">Upload</button>
                     </div>
-
-                    <!-- Step 3: Finish & Download -->
-                    <div style="margin-top: 24px; display: flex; gap: 16px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-primary btn-lg" id="stampAndDownloadBtn" disabled>
-                            <span class="material-symbols-outlined">download</span> Stamp & Download Signed PDF
-                        </button>
-                        <button type="button" class="btn btn-secondary btn-lg" id="sigResetBtn">
-                            <span class="material-symbols-outlined">refresh</span> Reset
-                        </button>
+                    <div id="sigPanelDraw" class="sig-panel" style="display: grid;">
+                        <canvas id="sigPadCanvas" class="sig-pad" aria-label="Draw your signature here" style="height: ${PAD_HEIGHT}px;"></canvas>
+                        <button type="button" class="btn btn-secondary btn-sm" id="sigClearBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Clear</button>
+                        <button type="button" class="btn btn-secondary" id="sigUseDrawnBtn"><span class="material-symbols-outlined" aria-hidden="true">check</span> Use this signature</button>
                     </div>
-
-                    <div class="progress-container" id="sigProgress">
-                        <div class="progress-bar" id="sigProgressBar"></div>
-                        <div class="progress-text" id="sigProgressText">Stamping signature...</div>
+                    <div id="sigPanelType" class="sig-panel" style="display: none;">
+                        <input type="text" id="sigTextInput" aria-label="Your name" placeholder="Type your full name" autocomplete="name">
+                        <canvas id="sigTypeCanvas" class="sig-pad" width="1500" height="360"></canvas>
+                        <button type="button" class="btn btn-secondary" id="sigUseTypedBtn"><span class="material-symbols-outlined" aria-hidden="true">check</span> Use this signature</button>
                     </div>
+                    <div id="sigPanelUpload" class="sig-panel" style="display: none;">
+                        <input type="file" style="display: none;" id="sigImageUploadInput" accept="image/png,image/jpeg,image/webp" aria-hidden="true" tabindex="-1">
+                        <p class="hint-text">PNG, JPEG or WebP. A transparent background is kept.</p>
+                        <div id="sigUploadPreviewContainer" class="sig-pad" style="display: none;">
+                            <img id="sigUploadedImg" alt="Your signature image">
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="sigChooseImageBtn"><span class="material-symbols-outlined" aria-hidden="true">image</span> Choose image</button>
+                        <button type="button" class="btn btn-secondary" id="sigUseUploadedBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">check</span> Use this signature</button>
+                    </div>
+                    <div id="sigConfirmedNotice" class="estimate-box" role="status" style="display: none;">Signature ready. Drag it to its place on the page.</div>
+                </div>
 
-                    <div id="sigResultSection" class="result-section" style="display: none;">
-                        <div class="result-card success">
-                            <span class="material-symbols-outlined">check_circle</span>
-                            <div>
-                                <strong>Document Successfully Signed!</strong>
-                                <p id="sigResultDetails">Signature embedded onto page.</p>
-                            </div>
+                <div class="result-actions">
+                    <button type="button" class="btn btn-primary main-action" id="stampAndDownloadBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Sign and download</button>
+                    <button type="button" class="btn btn-secondary" id="sigResetBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Start over</button>
+                </div>
+
+                <p data-slot="options" class="hint-text">This adds a picture of your signature. It is not a certificate-based digital signature.</p>
+
+                <div class="progress-container" id="sigProgress" role="status">
+                    <div class="progress-bar" id="sigProgressBar"></div>
+                    <div class="progress-text" id="sigProgressText">Adding your signature...</div>
+                </div>
+
+                <div id="sigResultSection" class="result-section" style="display: none;">
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                        <div>
+                            <strong>Your signed PDF is ready</strong>
+                            <p id="sigResultDetails"></p>
                         </div>
-                        <div class="result-actions">
-                            <button type="button" class="btn btn-primary btn-lg" id="downloadSignedPdfBtn">
-                                <span class="material-symbols-outlined">download</span> Download Signed PDF
-                            </button>
-                        </div>
+                    </div>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-success" id="downloadSignedPdfBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download signed PDF</button>
                     </div>
                 </div>
             </div>
@@ -247,14 +186,14 @@ const SignToolController = (function() {
 
         uploadArea.addEventListener('dragover', (e) => {
             e.preventDefault();
-            uploadArea.style.borderStyle = 'solid';
+            uploadArea.classList.add('dragover');
         });
         uploadArea.addEventListener('dragleave', () => {
-            uploadArea.style.borderStyle = 'dashed';
+            uploadArea.classList.remove('dragover');
         });
         uploadArea.addEventListener('drop', (e) => {
             e.preventDefault();
-            uploadArea.style.borderStyle = 'dashed';
+            uploadArea.classList.remove('dragover');
             if (e.dataTransfer.files && e.dataTransfer.files[0]) {
                 loadPdf(e.dataTransfer.files[0]);
             }
@@ -293,7 +232,6 @@ const SignToolController = (function() {
         }
 
         const session = ++sessionId;
-        const uploadArea = document.getElementById('signUploadArea');
         if (loadingTask) loadingTask.destroy().catch(() => {});
 
         try {
@@ -306,10 +244,17 @@ const SignToolController = (function() {
             currentFile = file;
             pdfDoc = doc;
             totalPages = doc.numPages;
-            uploadArea.style.display = 'none';
-            document.getElementById('signWorkspace').style.display = 'block';
+            // Signatures placed on an earlier file do not belong on this one
+            placements = [];
+            undoStack = [];
+            selectedId = drag = null;
+            isStamping = false;
+            invalidateResult();
+            document.getElementById('sigProgress').style.display = 'none';
+            document.getElementById('signFileInfo').style.display = 'block';
+            document.getElementById('signWorkspace').style.display = '';
             document.getElementById('signFileName').textContent =
-                'Document: ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+                file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
             updateControls();
             await goToPage(1);
         } catch (err) {
@@ -391,9 +336,9 @@ const SignToolController = (function() {
                 tabs.forEach(other => {
                     const active = other === name;
                     const tab = document.getElementById('sigTab' + other);
-                    tab.className = 'btn btn-sm ' + (active ? 'btn-primary' : 'btn-secondary');
+                    tab.classList.toggle('active', active);
                     tab.setAttribute('aria-pressed', active);
-                    document.getElementById('sigPanel' + other).style.display = active ? 'flex' : 'none';
+                    document.getElementById('sigPanel' + other).style.display = active ? 'grid' : 'none';
                 });
             };
         });
@@ -615,6 +560,10 @@ const SignToolController = (function() {
         signature = image;
         document.getElementById('sigConfirmedNotice').style.display = 'block';
         updateControls();
+        if (!pdfDoc) {
+            showToast('info', 'Signature ready. Now open the PDF and choose "Add to this page".');
+            return;
+        }
         if (placeSignature()) document.getElementById('sigPageScroller').scrollIntoView({ block: 'center' });
     }
 
@@ -625,7 +574,7 @@ const SignToolController = (function() {
     function placeSignature() {
         if (!signature || isStamping) return false;
         if (shownPage === null) {
-            showToast('info', 'The page is still loading. Then choose "Add to This Page".');
+            showToast('info', 'The page is still loading. Then choose "Add to this page".');
             return false;
         }
 
@@ -737,17 +686,12 @@ const SignToolController = (function() {
             box.setAttribute('role', 'group');
             box.setAttribute('aria-label', 'Signature ' + (index + 1) + ' on page ' + placement.pageNumber +
                 '. Arrow keys move it, plus and minus resize it, Delete removes it.');
-            // The frame is an outline, so the picture fills exactly the box that is exported
-            box.style.cssText = 'position: absolute; cursor: move; user-select: none; -webkit-user-select: none; touch-action: none; pointer-events: auto;';
+            // The frame lies around the box, so the picture fills exactly the part that is exported
             box.innerHTML = `
-                <img alt="" draggable="false" style="width: 100%; height: 100%; max-width: none; pointer-events: none; display: block;">
-                <div class="sig-overlay-frame" style="position: absolute; inset: -2px; pointer-events: none;"></div>
-                <button type="button" class="sig-remove-handle" aria-label="Remove this signature" title="Remove" style="position: absolute; width: 32px; height: 32px; right: -26px; top: -26px; padding: 4px; background: none; border: 0; cursor: pointer; touch-action: none;">
-                    <span style="display: block; width: 24px; height: 24px; line-height: 22px; font-size: 18px; font-weight: 700; text-align: center; background: var(--dp-color-accent); color: #ffffff; border: 1px solid #ffffff;">&times;</span>
-                </button>
-                <div class="sig-resize-handle" style="position: absolute; width: 32px; height: 32px; right: -26px; bottom: -26px; padding: 8px; cursor: se-resize; touch-action: none;">
-                    <div style="width: 16px; height: 16px; background: var(--dp-color-accent); border: 1px solid #ffffff;"></div>
-                </div>
+                <img alt="" draggable="false">
+                <div class="sig-overlay-frame"></div>
+                <button type="button" class="sig-remove-handle" aria-label="Remove this signature" title="Remove"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+                <div class="sig-resize-handle"><span></span></div>
             `;
             box.querySelector('img').src = placement.image.src;
             initBoxInteraction(box, placement.id);
@@ -766,11 +710,7 @@ const SignToolController = (function() {
             box.style.top = placement.yRatio * 100 + '%';
             box.style.width = placement.widthRatio * 100 + '%';
             box.style.height = placement.heightRatio * 100 + '%';
-            box.style.zIndex = selected ? 1 : 0;
-            box.querySelector('.sig-overlay-frame').style.border =
-                selected ? '2px dashed var(--dp-color-accent)' : '1px dashed rgba(0, 0, 0, 0.4)';
-            box.querySelector('.sig-remove-handle').style.display = selected ? 'block' : 'none';
-            box.querySelector('.sig-resize-handle').style.display = selected ? 'block' : 'none';
+            box.classList.toggle('selected', selected);
         });
     }
 
@@ -856,11 +796,11 @@ const SignToolController = (function() {
         setDisabled('stampAndDownloadBtn', isStamping || !placements.length);
 
         summary.textContent = '';
-        summary.style.display = pages.length ? 'flex' : 'none';
+        summary.style.display = pages.length ? '' : 'none';
         for (const page of pages) {
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'btn btn-sm btn-outline';
+            btn.className = 'btn btn-sm btn-secondary';
             btn.textContent = 'Page ' + page + ': ' +
                 plural(placements.filter(p => p.pageNumber === page).length, 'signature');
             btn.onclick = () => goToPage(page);
@@ -909,7 +849,7 @@ const SignToolController = (function() {
             saveAs(blob, outName);
 
             if (typeof incrementFileCount === 'function') incrementFileCount();
-            showToast('success', 'Document signed and downloaded!');
+            showToast('success', 'Signed PDF saved');
 
         } catch (err) {
             if (session !== sessionId) return;
