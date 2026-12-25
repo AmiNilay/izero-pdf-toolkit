@@ -9,6 +9,11 @@ const CompressToolController = (function() {
     let compressedResult = null;
     let currentFileType = null;
     let isCompressing = false;
+    let page = null;
+    let inputVersion = 0;
+
+    // Same as the defaults of the levels in CompressEngine
+    const LEVEL_QUALITY = { balanced: 75, maximum: 50 };
 
     const SIZE_PRESETS = [
         { label: '10 KB', value: 10 }, { label: '20 KB', value: 20 }, { label: '30 KB', value: 30 },
@@ -21,6 +26,10 @@ const CompressToolController = (function() {
     function render() {
         var container = document.getElementById('toolContent');
         if (!container) return;
+
+        currentFile = null;
+        currentFileType = null;
+        isCompressing = false;
 
         container.innerHTML = `
             <div class="tool-page">
@@ -53,21 +62,22 @@ const CompressToolController = (function() {
                 </div>
 
                 <div id="qualitySettings" class="settings-group">
-                    <label>
+                    <label id="compressLevelLabel">
                         <span class="material-symbols-outlined">signal_cellular_alt</span>
                         Compression Level:
                         <select id="compressLevel">
-                            <option value="lossless">Lossless (Best Quality)</option>
-                            <option value="balanced" selected>Balanced (Recommended)</option>
-                            <option value="maximum">Maximum (Smallest size)</option>
+                            <option value="lossless">Lossless (file structure only)</option>
+                            <option value="balanced" selected>Balanced (images for 150 DPI)</option>
+                            <option value="maximum">Maximum (images for 96 DPI)</option>
                         </select>
                     </label>
                     <label id="imageQualityLabel">
                         <span class="material-symbols-outlined">high_quality</span>
-                        Quality:
-                        <input type="range" id="compressQuality" min="10" max="100" value="80">
-                        <span id="qualityValue">80%</span>
+                        Image Quality:
+                        <input type="range" id="compressQuality" min="10" max="100" value="75">
+                        <span id="qualityValue">75%</span>
                     </label>
+                    <p class="hint-text" id="qualityHint"></p>
                 </div>
 
                 <div id="sizeSettings" class="settings-group" style="display: none;">
@@ -80,7 +90,7 @@ const CompressToolController = (function() {
                     <div class="custom-size-input">
                         <label>
                             Custom Size:
-                            <input type="number" id="targetSizeInput" min="1" max="10240" value="50">
+                            <input type="number" id="targetSizeInput" min="0.1" max="10240" step="any" value="50">
                             <select id="targetSizeUnit">
                                 <option value="KB">KB</option>
                                 <option value="MB">MB</option>
@@ -91,13 +101,10 @@ const CompressToolController = (function() {
                     <div class="estimate-box">
                         <span id="sizeEstimateText">Select a preset or enter a custom target size</span>
                     </div>
+                    <p class="hint-text" id="sizeHint"></p>
                 </div>
 
-                <div class="settings-group">
-                    <label>
-                        <input type="checkbox" id="autoOptimize" checked>
-                        <span class="material-symbols-outlined">auto_awesome</span> Auto-optimize
-                    </label>
+                <div class="settings-group" id="resizeSettings">
                     <label id="resizeLabel">
                         <input type="checkbox" id="resizeImages">
                         <span class="material-symbols-outlined">aspect_ratio</span> Resize large images
@@ -131,6 +138,7 @@ const CompressToolController = (function() {
                             <span id="compressionReduction"></span>
                         </div>
                     </div>
+                    <p class="hint-text" id="compressNote"></p>
                     <div class="comparison-bar">
                         <div id="sizeComparisonBar" style="width: 100%;"></div>
                         <span id="sizeComparisonText">100%</span>
@@ -165,7 +173,51 @@ const CompressToolController = (function() {
             </div>
         `;
 
+        page = container.querySelector('.tool-page');
+        clearResult();
+        updateControls();
         attachEvents();
+    }
+
+    /** The compressed file no longer matches what is on screen */
+    function clearResult() {
+        inputVersion++;
+        compressedResult = null;
+        document.getElementById('compressResult').style.display = 'none';
+        document.getElementById('compressPreview').style.display = 'none';
+    }
+
+    /** Show only the settings that do something for the type of file */
+    function updateControls() {
+        var isPDF = currentFileType === 'pdf';
+        var isImage = currentFileType === 'image';
+        var level = document.getElementById('compressLevel').value;
+        var show = function(id, visible) { document.getElementById(id).style.display = visible ? '' : 'none'; };
+
+        show('compressLevelLabel', !isImage);
+        show('imageQualityLabel', isImage || level !== 'lossless');
+        show('resizeSettings', !isPDF);
+        document.getElementById('resizeOptions').style.display =
+            !isPDF && document.getElementById('resizeImages').checked ? 'block' : 'none';
+
+        var pdfHint = level === 'lossless'
+            ? 'PDF: nothing changes on the pages. Usually saves little.'
+            : 'PDF: recompresses RGB and gray images, and shrinks those with more pixels than needed. Text stays selectable.';
+        var imageHint = 'PNG and other formats without a quality setting are saved as JPG, or WebP if transparent, when that is smaller.';
+        document.getElementById('qualityHint').textContent =
+            isPDF ? pdfHint : isImage ? imageHint : pdfHint + ' Images: ' + imageHint;
+
+        var pdfSizeHint = 'PDF: images are recompressed first. Only if that is not enough, every page becomes a picture and text can no longer be selected.';
+        var imageSizeHint = 'Images: quality is lowered first, then the pixel size. PNG may be saved as JPG or WebP.';
+        document.getElementById('sizeHint').textContent =
+            isPDF ? pdfSizeHint : isImage ? imageSizeHint : pdfSizeHint + ' ' + imageSizeHint;
+    }
+
+    /** Returns the chosen target in KB, or null if it is not valid */
+    function getTargetSizeKB() {
+        var size = parseFloat(document.getElementById('targetSizeInput').value);
+        if (!(size > 0)) return null;
+        return document.getElementById('targetSizeUnit').value === 'MB' ? size * 1024 : size;
     }
 
     function attachEvents() {
@@ -177,7 +229,6 @@ const CompressToolController = (function() {
         var qualityRange = document.getElementById('compressQuality');
         var qualityLabel = document.getElementById('qualityValue');
         var resizeCheck = document.getElementById('resizeImages');
-        var resizeOptions = document.getElementById('resizeOptions');
         var targetSizeInput = document.getElementById('targetSizeInput');
         var applyTargetSizeBtn = document.getElementById('applyTargetSizeBtn');
 
@@ -188,6 +239,7 @@ const CompressToolController = (function() {
                 var mode = this.dataset.mode;
                 document.getElementById('qualitySettings').style.display = mode === 'quality' ? 'flex' : 'none';
                 document.getElementById('sizeSettings').style.display = mode === 'size' ? 'flex' : 'none';
+                clearResult();
             });
         });
 
@@ -199,15 +251,16 @@ const CompressToolController = (function() {
                 targetSizeInput.value = size;
                 document.getElementById('targetSizeUnit').value = 'KB';
                 updateSizeEstimate(size, 'KB');
+                clearResult();
                 showToast('info', 'Target size set to ' + size + ' KB');
             });
         });
 
         if (applyTargetSizeBtn) {
             applyTargetSizeBtn.addEventListener('click', function() {
-                var size = parseInt(targetSizeInput.value);
+                var size = parseFloat(targetSizeInput.value);
                 var unit = document.getElementById('targetSizeUnit').value;
-                if (isNaN(size) || size < 1) {
+                if (!getTargetSizeKB()) {
                     showToast('error', 'Please enter a valid size');
                     return;
                 }
@@ -223,15 +276,24 @@ const CompressToolController = (function() {
             });
         }
 
-        if (resizeCheck && resizeOptions) {
-            resizeCheck.addEventListener('change', function() {
-                resizeOptions.style.display = this.checked ? 'block' : 'none';
-            });
-        }
+        document.getElementById('compressLevel').addEventListener('change', function() {
+            if (LEVEL_QUALITY[this.value]) {
+                qualityRange.value = LEVEL_QUALITY[this.value];
+                qualityLabel.textContent = qualityRange.value + '%';
+            }
+            updateControls();
+        });
+
+        if (resizeCheck) resizeCheck.addEventListener('change', updateControls);
+
+        ['compressLevel', 'compressQuality', 'targetSizeInput', 'targetSizeUnit', 'resizeImages', 'maxWidth', 'maxHeight'].forEach(function(id) {
+            document.getElementById(id).addEventListener('input', clearResult);
+        });
 
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
                 var file = this.files[0];
+                this.value = ''; // So the same file can be picked again
                 if (file) handleFile(file);
             });
         }
@@ -257,9 +319,7 @@ const CompressToolController = (function() {
         if (downloadBtn) downloadBtn.addEventListener('click', downloadCompressed);
         if (compressAgainBtn) {
             compressAgainBtn.addEventListener('click', function() {
-                document.getElementById('compressResult').style.display = 'none';
-                document.getElementById('compressPreview').style.display = 'none';
-                compressedResult = null;
+                clearResult();
                 document.getElementById('compressBtn').disabled = false;
                 showToast('info', 'Ready to compress again');
             });
@@ -286,7 +346,7 @@ const CompressToolController = (function() {
         }
         currentFile = file;
         currentFileType = isPDF ? 'pdf' : 'image';
-        document.getElementById('compressBtn').disabled = false;
+        document.getElementById('compressBtn').disabled = isCompressing;
         var infoDiv = document.getElementById('compressFileInfo');
         var details = document.getElementById('compressFileDetails');
         if (infoDiv && details) {
@@ -294,126 +354,117 @@ const CompressToolController = (function() {
             var typeIcon = isPDF ? '📄' : '🖼️';
             details.textContent = typeIcon + ' ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
         }
-        document.getElementById('compressResult').style.display = 'none';
-        compressedResult = null;
+        clearResult();
+        updateControls();
         showToast('success', 'Loaded ' + file.name);
     }
 
     async function compressFile() {
         if (!currentFile || isCompressing) return;
-        isCompressing = true;
+        var file = currentFile;
+        var isPDF = currentFileType === 'pdf';
+        var activeMode = document.querySelector('.compression-mode.active');
+        var targetKB = null;
+        if (activeMode && activeMode.dataset.mode === 'size') {
+            targetKB = getTargetSizeKB();
+            if (!targetKB) {
+                showToast('error', 'Please enter a valid size');
+                return;
+            }
+        }
+
         var compressBtn = document.getElementById('compressBtn');
+        var visit = page;
+        clearResult();
+        var version = inputVersion;
+        isCompressing = true;
         compressBtn.disabled = true;
         compressBtn.textContent = 'Compressing...';
 
         try {
-            var activeMode = document.querySelector('.compression-mode.active');
-            var mode = activeMode ? activeMode.dataset.mode : 'quality';
-            var level = document.getElementById('compressLevel').value;
             var quality = parseInt(document.getElementById('compressQuality').value);
-            var autoOptimize = document.getElementById('autoOptimize').checked;
-            var resize = document.getElementById('resizeImages').checked;
             var result;
 
-            if (currentFileType === 'pdf') {
-                var compressionOptions = {
-                    strategy: level === 'lossless' ? 'lossless' : level === 'balanced' ? 'balanced' : 'maximum',
+            if (isPDF) {
+                result = await CompressEngine.compressPDF(file, {
+                    strategy: document.getElementById('compressLevel').value,
                     imageQuality: quality,
-                    removeMetadata: !autoOptimize,
-                    optimizeImages: autoOptimize
-                };
-
-                // NEW: If target size mode is active, calculate target in KB and pass it
-                if (mode === 'size') {
-                    var targetSizeVal = parseInt(document.getElementById('targetSizeInput').value);
-                    var targetUnit = document.getElementById('targetSizeUnit').value;
-                    compressionOptions.targetSizeKB = targetUnit === 'MB' ? targetSizeVal * 1024 : targetSizeVal;
-                }
-
-                var compressionResult = await CompressEngine.compressPDF(currentFile, compressionOptions);
-                
-                // Handle both pdfBytes (legacy/strategy) and pdfBlob (target size)
-                var blob = compressionResult.pdfBlob || new Blob([compressionResult.pdfBytes], { type: 'application/pdf' });
-                
-                result = {
-                    file: new File([blob], FileHelpers.getFileNameWithoutExtension(currentFile.name) + '_compressed.pdf', { type: 'application/pdf' }),
-                    blob: blob,
-                    originalSize: compressionResult.originalSize,
-                    compressedSize: compressionResult.compressedSize,
-                    reduction: compressionResult.reduction,
-                    isPDF: true
-                };
+                    targetSizeKB: targetKB,
+                    onProgress: function(percentage, text) {
+                        // Stops the work when nobody waits for it any more
+                        if (!visit.isConnected || version !== inputVersion) throw new Error('Cancelled');
+                        window.showProgress(true, percentage, text);
+                    }
+                });
             } else {
-                var maxWidth = resize ? parseInt(document.getElementById('maxWidth').value) : null;
-                var maxHeight = resize ? parseInt(document.getElementById('maxHeight').value) : null;
-                
-                // If target size mode is active for images, use the dedicated image target function
-                if (mode === 'size') {
-                    var targetSizeVal = parseInt(document.getElementById('targetSizeInput').value);
-                    var targetUnit = document.getElementById('targetSizeUnit').value;
-                    var targetKB = targetUnit === 'MB' ? targetSizeVal * 1024 : targetSizeVal;
-                    
-                    var compressionResult = await CompressEngine.compressToTargetSize(currentFile, targetKB, {
-                        maxWidth: maxWidth,
-                        maxHeight: maxHeight
-                    });
-                    result = {
-                        file: compressionResult.file,
-                        blob: compressionResult.blob,
-                        originalSize: compressionResult.originalSize,
-                        compressedSize: compressionResult.compressedSize,
-                        reduction: compressionResult.reduction,
-                        isPDF: false,
-                        canvas: compressionResult.canvas
-                    };
-                } else {
-                    var compressionResult = await CompressEngine.compressImage(currentFile, {
-                        quality: quality,
-                        format: 'auto',
-                        maxWidth: maxWidth,
-                        maxHeight: maxHeight
-                    });
-                    result = {
-                        file: compressionResult.file,
-                        blob: compressionResult.blob,
-                        originalSize: compressionResult.originalSize,
-                        compressedSize: compressionResult.compressedSize,
-                        reduction: compressionResult.reduction,
-                        isPDF: false,
-                        canvas: compressionResult.canvas
-                    };
-                }
+                var resize = document.getElementById('resizeImages').checked;
+                var imageOptions = {
+                    quality: quality,
+                    maxWidth: resize ? parseInt(document.getElementById('maxWidth').value) : null,
+                    maxHeight: resize ? parseInt(document.getElementById('maxHeight').value) : null
+                };
+                result = targetKB
+                    ? await CompressEngine.compressToTargetSize(file, targetKB, imageOptions)
+                    : await CompressEngine.compressImage(file, imageOptions);
             }
+            if (!visit.isConnected) return;
+            if (version !== inputVersion) throw new Error('Cancelled');
 
-            compressedResult = result;
-            document.getElementById('compressResult').style.display = 'block';
-            document.getElementById('originalSizeDisplay').textContent = FileHelpers.formatFileSize(result.originalSize);
-            document.getElementById('compressedSizeDisplay').textContent = FileHelpers.formatFileSize(result.compressedSize);
-            document.getElementById('compressionReduction').textContent = 'Saved ' + result.reduction.toFixed(1) + '%';
-            
-            var ratio = result.originalSize > 0 ? (result.compressedSize / result.originalSize) * 100 : 100;
-            document.getElementById('sizeComparisonBar').style.width = Math.min(100, ratio) + '%';
-            document.getElementById('sizeComparisonText').textContent = Math.round(100 - result.reduction) + '% of original';
-
-            if (!result.isPDF && result.canvas) {
-                var preview = document.getElementById('compressedPreview');
-                if (preview) {
-                    preview.innerHTML = '<img src="' + result.canvas.toDataURL('image/png') + '" style="max-width:100%;max-height:200px;border-radius:var(--md-shape-small);">';
-                }
-                document.getElementById('compressPreview').style.display = 'block';
-            }
-            
-            var note = result.isPDF && compressionResult.note ? ' (' + compressionResult.note + ')' : '';
-            showToast('success', 'Compressed! Saved ' + result.reduction.toFixed(1) + '%' + note);
-            
+            compressedResult = {
+                blob: isPDF ? result.pdfBlob : result.blob,
+                name: isPDF ? FileHelpers.getFileNameWithoutExtension(file.name) + '_compressed.pdf' : result.file.name
+            };
+            showResult(result, isPDF ? null : file);
         } catch (error) {
+            if (!visit.isConnected) return;
+            if (version !== inputVersion) {
+                showToast('info', 'File or settings changed. Compress again.');
+                return;
+            }
             console.error('Compression error:', error);
             showToast('error', 'Compression failed: ' + error.message);
         } finally {
-            isCompressing = false;
-            compressBtn.disabled = false;
-            compressBtn.textContent = 'Compress';
+            if (visit.isConnected) {
+                window.showProgress(false);
+                isCompressing = false;
+                compressBtn.disabled = false;
+                compressBtn.textContent = 'Compress';
+            }
         }
+    }
+
+    function showResult(result, imageFile) {
+        var change = result.reduction >= 0
+            ? 'Saved ' + result.reduction.toFixed(1) + '%'
+            : 'Larger by ' + (-result.reduction).toFixed(1) + '%';
+        var percent = result.compressedSize / result.originalSize * 100;
+        document.getElementById('compressResult').style.display = 'block';
+        document.getElementById('originalSizeDisplay').textContent = FileHelpers.formatFileSize(result.originalSize);
+        document.getElementById('compressedSizeDisplay').textContent = FileHelpers.formatFileSize(result.compressedSize);
+        document.getElementById('compressionReduction').textContent = change;
+        document.getElementById('compressNote').textContent = result.note;
+        document.getElementById('sizeComparisonBar').style.width = Math.min(100, percent) + '%';
+        document.getElementById('sizeComparisonText').textContent = Math.round(percent) + '% of original';
+
+        if (imageFile) {
+            showPreview('originalPreview', imageFile);
+            showPreview('compressedPreview', compressedResult.blob);
+            document.getElementById('compressPreview').style.display = 'block';
+        }
+
+        if (result.achieved === false || result.rasterized) {
+            showToast('warning', result.note, 6000);
+        } else if (result.unchanged) {
+            showToast('info', result.note);
+        } else {
+            showToast('success', 'Compressed! ' + change);
+        }
+    }
+
+    function showPreview(id, blob) {
+        var img = FileHelpers.createPreviewImage(blob);
+        img.style.cssText = 'max-width:100%;max-height:200px;border-radius:var(--md-shape-small);';
+        document.getElementById(id).replaceChildren(img);
     }
 
     function downloadCompressed() {
@@ -421,7 +472,7 @@ const CompressToolController = (function() {
             showToast('warning', 'Please compress a file first');
             return;
         }
-        DownloadHelpers.downloadBlob(compressedResult.blob, compressedResult.file.name);
+        DownloadHelpers.downloadBlob(compressedResult.blob, compressedResult.name);
         showToast('success', 'Downloaded compressed file');
     }
 
