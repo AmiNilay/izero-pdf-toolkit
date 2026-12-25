@@ -41,6 +41,7 @@ const MergeToolController = (function() {
                         Page Size:
                         <select id="mergePageSize">
                             <option value="">Auto (Use first PDF)</option>
+                            <option value="original">Keep original sizes</option>
                             <option value="a4">A4</option>
                             <option value="letter">Letter</option>
                             <option value="legal">Legal</option>
