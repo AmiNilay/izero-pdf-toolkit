@@ -42,66 +42,27 @@
         }
     }
 
+    // The site works while the question is open. Nothing is stored until it is answered.
     function showCacheDialog() {
+        initializeApp(false);
+
         const dialog = document.getElementById('cacheConsentDialog');
-        if (!dialog) {
-            initializeApp(false);
-            return;
+        if (!dialog) return;
+        dialog.hidden = false;
+
+        function answer(value) {
+            localStorage.setItem(APP.cacheKey, value);
+            dialog.hidden = true;
         }
-        
-        // Show dialog
-        dialog.style.display = 'flex';
-        dialog.classList.add('active');
-        document.body.style.overflow = 'hidden';
-        
-        // Get buttons
-        const acceptBtn = document.getElementById('acceptCacheBtn');
-        const declineBtn = document.getElementById('declineCacheBtn');
-        
-        // Remove old listeners by cloning
-        const newAcceptBtn = acceptBtn.cloneNode(true);
-        const newDeclineBtn = declineBtn.cloneNode(true);
-        acceptBtn.parentNode.replaceChild(newAcceptBtn, acceptBtn);
-        declineBtn.parentNode.replaceChild(newDeclineBtn, declineBtn);
-        
-        // Accept handler
-        newAcceptBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            
-            localStorage.setItem(APP.cacheKey, 'accepted');
-            
-            // Hide dialog
-            dialog.style.display = 'none';
-            dialog.classList.remove('active');
-            document.body.style.overflow = '';
-            
-            initializeApp(true);
-            showToast('success', 'Cache enabled. Your conversions will be saved.');
+
+        document.getElementById('acceptCacheBtn').addEventListener('click', function() {
+            answer('accepted');
+            registerServiceWorker();
+            showToast('success', 'Saving a copy of the site for offline use.');
         });
-        
-        // Decline handler
-        newDeclineBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            
-            localStorage.setItem(APP.cacheKey, 'declined');
-            
-            // Hide dialog
-            dialog.style.display = 'none';
-            dialog.classList.remove('active');
-            document.body.style.overflow = '';
-            
-            initializeApp(false);
-            showToast('info', 'Cache declined. Some features may be limited.');
-        });
-        
-        // Close on overlay click
-        dialog.addEventListener('click', function(e) {
-            if (e.target === this) {
-                // Don't close on overlay click - force user to choose
-                return;
-            }
+        document.getElementById('declineCacheBtn').addEventListener('click', function() {
+            answer('declined');
+            showToast('info', 'No copy saved. Every tool still works while you are online.');
         });
     }
 
@@ -264,9 +225,9 @@
     // THEME MANAGER
     // ============================================
     window.ThemeManager = {
+        // The page head has already set the theme: the saved one, or the system's
         init: function() {
-            const saved = localStorage.getItem('izero-pdf-theme') || 'light';
-            this.setTheme(saved);
+            this.showTheme(this.getCurrentTheme());
             
             const toggle = document.getElementById('themeToggle');
             if (toggle) {
@@ -283,26 +244,16 @@
         },
         
         setTheme: function(theme) {
-            document.documentElement.setAttribute('data-theme', theme);
-            
-            const link = document.getElementById('themeStyles');
-            if (link) {
-                link.href = 'css/theme-' + theme + '.css';
-            }
-            
             localStorage.setItem('izero-pdf-theme', theme);
-            
-            const toggle = document.getElementById('themeToggle');
-            if (toggle) {
-                const icon = toggle.querySelector('.material-symbols-outlined');
-                if (icon) {
-                    icon.textContent = theme === 'light' ? 'dark_mode' : 'light_mode';
-                }
-            }
+            this.showTheme(theme);
+        },
+        
+        showTheme: function(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
             
             const metaTheme = document.querySelector('meta[name="theme-color"]');
             if (metaTheme) {
-                metaTheme.content = theme === 'light' ? '#1a73e8' : '#1e2022';
+                metaTheme.content = theme === 'light' ? '#F6F9FF' : '#070C1D';
             }
             
             console.log('Theme set to: ' + theme);
@@ -326,8 +277,7 @@
         container.appendChild(toast);
         
         setTimeout(function() {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateX(100%)';
+            toast.classList.add('leaving');
             setTimeout(function() {
                 if (toast.parentNode) {
                     toast.remove();

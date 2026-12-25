@@ -61,6 +61,7 @@ const Router = (function() {
 
     const homeTitle = document.title;
     let currentRoute = 'home';
+    let homeScroll = 0; // Where the visitor was on the home page, for the Back button
 
     // Own keys only, so names like "constructor" are not mistaken for routes
     function hasRoute(tool) {
@@ -75,23 +76,18 @@ const Router = (function() {
     function init() {
         console.log('Router initializing...');
 
-        // One listener per element: a second one would add a second history entry
-        document.querySelectorAll('.nav-link[data-tool], .tool-card[data-tool], [data-tool="home"]').forEach(function(link) {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                var tool = this.dataset.tool;
-                if (tool) navigate(tool);
-            });
-        });
-
-        document.querySelectorAll('.footer-link[data-page]').forEach(function(link) {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                var page = this.dataset.page;
-                if (page && pageRoutes[page]) {
-                    window.location.href = pageRoutes[page];
-                }
-            });
+        // One listener for every link to a tool or a tool group, including the ones added later
+        document.addEventListener('click', function(e) {
+            var link = e.target.closest('a[data-tool], a[data-group]');
+            // Leave "open in a new tab" clicks to the browser
+            if (!link || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            if (link.dataset.group) {
+                if (currentRoute !== 'home') navigate('home');
+                showGroup(link.dataset.group, true);
+            } else {
+                navigate(link.dataset.tool);
+            }
         });
 
         window.addEventListener('popstate', function(e) {
@@ -99,11 +95,20 @@ const Router = (function() {
             // No state means only the #hash changed: keep the open tool and its files
             if (!e.state && tool === currentRoute) return;
             navigate(tool, true);
+            if (tool === 'home') window.scrollTo({ top: homeScroll, behavior: 'instant' });
         });
 
+        var group = window.location.hash.slice(1);
         navigate(getToolFromUrl(), true);
+        if (group && currentRoute === 'home') showGroup(group);
 
         console.log('Router initialized');
+    }
+
+    /** Scroll the home page to one of its tool groups */
+    function showGroup(id, smooth) {
+        var group = document.getElementById(id);
+        if (group && group.matches('.group')) group.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' });
     }
 
     function navigate(tool, replaceState) {
@@ -113,7 +118,9 @@ const Router = (function() {
         }
 
         // Reopening the current tool must not add a history entry
-        replaceState = replaceState || tool === currentRoute;
+        var changed = tool !== currentRoute;
+        replaceState = replaceState || !changed;
+        if (changed && currentRoute === 'home') homeScroll = window.scrollY;
         currentRoute = tool;
 
         var pathname = window.location.pathname;
@@ -128,25 +135,29 @@ const Router = (function() {
             console.warn('History API error:', e);
         }
 
-        document.querySelectorAll('.nav-link[data-tool]').forEach(function(link) {
-            link.classList.toggle('active', link.dataset.tool === tool);
-        });
+        document.documentElement.classList.toggle('tool-open', tool !== 'home');
+        document.getElementById('toolBand').hidden = tool === 'home';
 
         var route = routes[tool];
         if (route) {
             document.title = tool === 'home' ? homeTitle : route.title + ' | iZeroPDF';
             try {
                 route.render();
+                if (tool !== 'home') ToolShell.mount(tool);
             } catch (e) {
                 console.error('Error rendering ' + tool + ':', e);
                 showError('Failed to load ' + route.title + ': ' + e.message);
             }
         }
 
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'instant' });
 
-        var menu = document.querySelector('.nav-menu');
-        if (menu) menu.classList.remove('open');
+        // Tell keyboard and screen reader users that the page changed
+        if (changed) {
+            var heading = tool !== 'home' && document.querySelector('#toolContent h1');
+            (heading || document.getElementById('appContainer')).focus({ preventScroll: true });
+        }
+        document.dispatchEvent(new CustomEvent('routechange', { detail: { tool: tool } }));
 
         console.log('Navigated to: ' + tool);
     }
@@ -190,14 +201,14 @@ const Router = (function() {
         var container = document.getElementById('toolContent');
         if (container) {
             container.innerHTML = `
-                <div style="text-align:center;padding:60px 20px;color:var(--md-error);">
-                    <div style="font-size:64px;margin-bottom:16px;">️</div>
-                    <h3 style="font-weight:700;margin-bottom:8px;color:var(--md-on-background);"></h3>
-                    <p style="color:var(--md-on-surface-variant);margin-bottom:16px;">Please check that all scripts are loaded correctly.</p>
-                    <button onclick="Router.navigate('home')" class="btn btn-primary">🏠 Go to Home</button>
+                <div class="tool-error">
+                    <span class="material-symbols-outlined">error</span>
+                    <h1 tabindex="-1"></h1>
+                    <p>Reload the page. If it still fails, check your connection: some tools load a part of themselves the first time they open.</p>
+                    <button onclick="location.reload()" class="btn btn-primary">Reload</button>
                 </div>
             `;
-            container.querySelector('h3').textContent = message;
+            container.querySelector('h1').textContent = message;
             showPage('tool');
         }
         console.error('Router Error:', message);

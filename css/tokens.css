@@ -1,0 +1,127 @@
+/* ============================================
+   iZeroPDF "Luminous" design system: tokens
+   Fonts, colours (light and dark), shape, shadow, motion.
+   Every other stylesheet takes its values from here.
+   ============================================ */
+
+/* Self-hosted so the site never calls a font server. Sources and licences: assets/fonts/README.txt */
+@font-face {
+    font-family: "iZero Sans";
+    src: url("../assets/fonts/izero-sans.woff2") format("woff2");
+    font-weight: 400 800;
+    font-stretch: 100% 115%;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Material Symbols Rounded";
+    src: url("../assets/fonts/material-symbols-rounded.woff2") format("woff2");
+    font-weight: 500;
+    font-display: block;
+}
+
+:root {
+    --font: "iZero Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+
+    --r-sm: 12px;
+    --r-md: 16px;
+    --r-lg: 20px;
+    --r-card: 30px;
+    --r-panel: 36px;
+    --r-tray: 44px;
+    --r-pill: 99px;
+
+    --spring: cubic-bezier(.2, .9, .3, 1.2);
+    --glide: cubic-bezier(.2, .8, .2, 1);
+
+    /* Surfaces and text */
+    --ink: #07173A;
+    --mut: #475775;
+    --bg: #F6F9FF;
+    --card: #FFFFFF;
+    --sunk: #EEF3FE;
+    --line: rgba(20, 60, 140, .1);
+    --field-line: #7C8AA8;
+    --pri: #0B55F5;
+    --sh1: 0 1px 1px rgba(13, 42, 110, .04), 0 3px 6px -2px rgba(13, 42, 110, .06), 0 14px 28px -10px rgba(13, 42, 110, .12);
+    --sh2: 0 2px 3px rgba(13, 42, 110, .05), 0 10px 18px -6px rgba(13, 42, 110, .1), 0 34px 56px -18px rgba(13, 42, 110, .24);
+    --sh-sheet: 0 1px 2px rgba(13, 42, 110, .14), 0 16px 28px -10px rgba(13, 42, 110, .34);
+    --hi: inset 0 1px 0 #FFFFFF;
+    --sheet1: #FFFFFF;
+    --sheet2: #E9ECFB;
+    --silk: url("../assets/img/silk-light.webp");
+    --scrim: rgba(10, 26, 66, .5);
+    --check: #DDE4F4;
+
+    /* Category colours: accent, soft tone, text on tint, tint */
+    --org: #0B5CFF; --org2: #A9C8FF; --orgT: #0A49D1; --orgW: #E7F0FF;
+    --con: #00958F; --con2: #8FE3D6; --conT: #00706B; --conW: #DDF7F2;
+    --shr: #F07A00; --shr2: #FFD28A; --shrT: #9A4A00; --shrW: #FFF0DA;
+    --pro: #EC1D5B; --pro2: #FFB5C8; --proT: #BD0F43; --proW: #FFE8EE;
+    --img: #6A4BF2; --img2: #CABEFF; --imgT: #5233D6; --imgW: #EFEBFF;
+
+    color-scheme: light;
+}
+
+[data-theme="dark"] {
+    --ink: #EEF4FF;
+    --mut: #A6B6D6;
+    --bg: #070C1D;
+    --card: #101A35;
+    --sunk: #18244A;
+    --line: rgba(150, 190, 255, .14);
+    --field-line: #7386B4;
+    --pri: #6EA4FF;
+    --sh1: 0 1px 2px rgba(0, 0, 0, .3), 0 14px 28px -10px rgba(0, 0, 0, .5);
+    --sh2: 0 2px 4px rgba(0, 0, 0, .3), 0 34px 56px -18px rgba(0, 0, 0, .75);
+    --sh-sheet: 0 1px 2px rgba(0, 0, 0, .4), 0 16px 28px -10px rgba(0, 0, 0, .7);
+    --hi: inset 0 1px 0 rgba(190, 215, 255, .13);
+    --silk: url("../assets/img/silk-dark.webp");
+    --scrim: rgba(2, 5, 16, .72);
+    --check: #24335F;
+
+    --org: #4D8DFF; --org2: #234A96; --orgT: #8DB7FF; --orgW: #122650;
+    --con: #19C7B6; --con2: #12655F; --conT: #5FE0D0; --conW: #0B3238;
+    --shr: #FFA02E; --shr2: #7A4A12; --shrT: #FFC27A; --shrW: #36240F;
+    --pro: #FF4F81; --pro2: #7C2245; --proT: #FF9AB7; --proW: #3A1530;
+    --img: #927BFF; --img2: #45379A; --imgT: #B9AAFF; --imgW: #231D55;
+
+    color-scheme: dark;
+}
+
+/* A category class sets --c (accent), --c2 (soft), --ct (text), --cw (tint) and --g (icon gradient) for everything inside it */
+.org { --c: var(--org); --c2: var(--org2); --ct: var(--orgT); --cw: var(--orgW); --g: url(#gorg); }
+.con { --c: var(--con); --c2: var(--con2); --ct: var(--conT); --cw: var(--conW); --g: url(#gcon); }
+.shr { --c: var(--shr); --c2: var(--shr2); --ct: var(--shrT); --cw: var(--shrW); --g: url(#gshr); }
+.pro { --c: var(--pro); --c2: var(--pro2); --ct: var(--proT); --cw: var(--proW); --g: url(#gpro); }
+.img { --c: var(--img); --c2: var(--img2); --ct: var(--imgT); --cw: var(--imgW); --g: url(#gimg); }
+
+/* Names used by inline styles and scripts in some tools */
+:root {
+    --dp-color-ink: var(--ink);
+    --dp-color-ground: var(--card);
+    --dp-color-surface: var(--sunk);
+    --dp-color-accent: var(--pri);
+    --md-error: var(--proT);
+    --md-surface: var(--card);
+    --md-surface-variant: var(--sunk);
+    --md-on-surface: var(--ink);
+    --md-on-surface-variant: var(--mut);
+    --md-on-background: var(--ink);
+    --md-outline-variant: var(--line);
+    --md-primary-container: var(--orgW);
+    --md-on-primary-container: var(--orgT);
+    --md-secondary-container: var(--conW);
+    --md-on-secondary-container: var(--conT);
+    --md-tertiary-container: var(--imgW);
+    --md-on-tertiary-container: var(--imgT);
+    --md-shape-small: 12px;
+    --md-shape-medium: 16px;
+    --md-sys-color-primary: var(--pri);
+    --md-sys-color-outline: var(--mut);
+    --md-sys-color-outline-variant: var(--line);
+    --md-sys-color-on-surface: var(--ink);
+    --md-sys-color-on-surface-variant: var(--mut);
+    --md-sys-color-surface-container: var(--sunk);
+}
