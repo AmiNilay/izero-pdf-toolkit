@@ -6,10 +6,17 @@ const MergeToolController = (function() {
     'use strict';
 
     let uploadedPDFs = [];
+    let mergedBytes = null;
+    let page = null;       // This visit's markup, detached once the user opens another tool
+    let isMerging = false;
+    let inputVersion = 0;  // Goes up when the files or settings change
 
     function render() {
         var container = document.getElementById('toolContent');
         if (!container) return;
+
+        uploadedPDFs = [];
+        isMerging = false;
 
         // ✅ REMOVED: <section class="page active"> wrapper
         container.innerHTML = `
@@ -85,7 +92,20 @@ const MergeToolController = (function() {
             </div>
         `;
 
+        page = container.querySelector('.tool-page');
+        clearResult();
         attachEvents();
+    }
+
+    /** The merged PDF no longer matches what is on screen */
+    function clearResult() {
+        inputVersion++;
+        mergedBytes = null;
+        document.getElementById('mergeResult').style.display = 'none';
+    }
+
+    function updateMergeButton() {
+        document.getElementById('mergePdfBtn').disabled = isMerging || uploadedPDFs.length === 0;
     }
 
     function attachEvents() {
@@ -97,6 +117,7 @@ const MergeToolController = (function() {
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
                 var files = Array.from(this.files);
+                this.value = ''; // So the same file can be picked again
                 if (files.length > 0) {
                     addPDFs(files);
                 }
@@ -120,6 +141,10 @@ const MergeToolController = (function() {
             });
         }
 
+        ['mergePageSize', 'addPageNumbers', 'pageNumberPosition'].forEach(function(id) {
+            document.getElementById(id).addEventListener('change', clearResult);
+        });
+
         if (mergeBtn) mergeBtn.addEventListener('click', mergePDFs);
         if (downloadBtn) downloadBtn.addEventListener('click', downloadMerged);
     }
@@ -131,8 +156,9 @@ const MergeToolController = (function() {
             return;
         }
         uploadedPDFs = uploadedPDFs.concat(validPDFs);
+        clearResult();
         updatePDFList();
-        document.getElementById('mergePdfBtn').disabled = false;
+        updateMergeButton();
         showToast('success', 'Added ' + validPDFs.length + ' PDFs');
     }
 
@@ -165,10 +191,9 @@ const MergeToolController = (function() {
             btn.addEventListener('click', function() {
                 var index = parseInt(this.dataset.index);
                 uploadedPDFs.splice(index, 1);
+                clearResult();
                 updatePDFList();
-                if (uploadedPDFs.length === 0) {
-                    document.getElementById('mergePdfBtn').disabled = true;
-                }
+                updateMergeButton();
             });
         });
     }
@@ -179,36 +204,51 @@ const MergeToolController = (function() {
             return;
         }
         var mergeBtn = document.getElementById('mergePdfBtn');
-        mergeBtn.disabled = true;
+        var visit = page;
+        var files = uploadedPDFs.slice();
+        clearResult();
+        var version = inputVersion;
+        isMerging = true;
+        updateMergeButton();
         mergeBtn.textContent = 'Merging...';
         try {
             var pageSize = document.getElementById('mergePageSize').value;
             var addPageNumbers = document.getElementById('addPageNumbers').checked;
             var pageNumberPosition = document.getElementById('pageNumberPosition').value;
-            var pdfBytes = await MergeEngine.mergePDFs(uploadedPDFs, {
+            var pdfBytes = await MergeEngine.mergePDFs(files, {
                 pageSize: pageSize || null,
                 addPageNumbers: addPageNumbers,
                 pageNumberPosition: pageNumberPosition
             });
-            window._mergedPdfBytes = pdfBytes;
+            if (!visit.isConnected) return;
+            if (version !== inputVersion) {
+                showToast('info', 'Files or settings changed. Merge again.');
+                return;
+            }
+            mergedBytes = pdfBytes;
             document.getElementById('mergeResult').style.display = 'block';
             document.getElementById('mergeInfo').textContent = 'Size: ' + FileHelpers.formatFileSize(pdfBytes.byteLength);
-            showToast('success', 'Successfully merged ' + uploadedPDFs.length + ' PDFs');
+            showToast('success', 'Successfully merged ' + files.length + ' PDFs');
         } catch (error) {
+            if (!visit.isConnected) return;
             console.error('Merge error:', error);
             showToast('error', 'Merge failed: ' + error.message);
         } finally {
-            mergeBtn.disabled = false;
-            mergeBtn.textContent = 'Merge PDFs';
+            if (visit.isConnected) {
+                window.showProgress(false);
+                isMerging = false;
+                updateMergeButton();
+                mergeBtn.textContent = 'Merge PDFs';
+            }
         }
     }
 
     function downloadMerged() {
-        if (!window._mergedPdfBytes) {
+        if (!mergedBytes) {
             showToast('warning', 'Please merge PDFs first');
             return;
         }
-        var blob = new Blob([window._mergedPdfBytes], { type: 'application/pdf' });
+        var blob = new Blob([mergedBytes], { type: 'application/pdf' });
         DownloadHelpers.downloadBlob(blob, 'merged.pdf');
         showToast('success', 'Merged PDF downloaded');
     }

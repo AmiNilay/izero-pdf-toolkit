@@ -6,11 +6,18 @@ const PdfToJpgController = (function() {
     'use strict';
 
     var currentFile = null;
+    var loadingFile = null;
     var resultImages = [];
+    var page = null;       // This visit's markup, detached once the user opens another tool
+    var isConverting = false;
+    var inputVersion = 0;  // Goes up when the file or settings change
 
     function render() {
         var container = document.getElementById('toolContent');
         if (!container) return;
+
+        currentFile = null;
+        isConverting = false;
 
         container.innerHTML = `
             <div class="tool-page">
@@ -81,7 +88,30 @@ const PdfToJpgController = (function() {
             </div>
         `;
 
+        page = container.querySelector('.tool-page');
+        clearResult();
         attachEvents();
+    }
+
+    /** The converted pages no longer match what is on screen */
+    function clearResult() {
+        inputVersion++;
+        resultImages = [];
+        var preview = document.getElementById('jpgPreview');
+        preview.innerHTML = '';
+        preview.style.display = 'none';
+        document.getElementById('jpgResult').style.display = 'none';
+    }
+
+    function onSettingChange() {
+        if (resultImages.length > 0) {
+            showToast('info', 'Settings changed. Convert again to apply them.');
+        }
+        clearResult();
+    }
+
+    function updateConvertButton() {
+        document.getElementById('convertToJpgBtn').disabled = isConverting || !currentFile;
     }
 
     function attachEvents() {
@@ -101,6 +131,7 @@ const PdfToJpgController = (function() {
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
                 var file = this.files[0];
+                this.value = ''; // So the same file can be picked again
                 if (file && Validators.isPDF(file)) {
                     handleFile(file);
                 } else {
@@ -128,6 +159,9 @@ const PdfToJpgController = (function() {
             });
         }
 
+        document.getElementById('jpgDpi').addEventListener('change', onSettingChange);
+        if (qualityRange) qualityRange.addEventListener('change', onSettingChange);
+
         if (convertBtn) {
             convertBtn.addEventListener('click', convertToJpg);
         }
@@ -138,10 +172,18 @@ const PdfToJpgController = (function() {
     }
 
     async function handleFile(file) {
-        currentFile = file;
+        var visit = page;
+        currentFile = null;
+        loadingFile = file;
+        clearResult();
+        updateConvertButton();
+        document.getElementById('pdfJpgInfo').style.display = 'none';
         
         try {
             var info = await PDFProcessor.getPDFInfo(file);
+            // Another tool or another file was opened meanwhile
+            if (!visit.isConnected || file !== loadingFile) return;
+            currentFile = file;
             
             var infoDiv = document.getElementById('pdfJpgInfo');
             var details = document.getElementById('pdfJpgFileDetails');
@@ -150,15 +192,53 @@ const PdfToJpgController = (function() {
                 details.textContent = '📄 ' + file.name + ' (' + info.totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
-            document.getElementById('convertToJpgBtn').disabled = false;
-            document.getElementById('jpgResult').style.display = 'none';
-            document.getElementById('jpgPreview').style.display = 'none';
+            updateConvertButton();
             
             showToast('success', 'Loaded PDF with ' + info.totalPages + ' pages');
 
         } catch (error) {
+            if (!visit.isConnected || file !== loadingFile) return;
             console.error('Error reading PDF:', error);
             showToast('error', 'Failed to read PDF: ' + error.message);
+        }
+    }
+
+    /**
+     * Render every page to a JPG. Only the encoded files and small thumbnails are
+     * kept: a 300 DPI A4 canvas is 35 MB, so holding one per page runs out of memory.
+     * Returns null if isCancelled() says the result is no longer wanted.
+     */
+    async function renderPages(file, dpi, quality, isCancelled) {
+        var data = await FileHelpers.readAsArrayBuffer(file);
+        var loadingTask = pdfjsLib.getDocument({ data: data });
+        var canvas = document.createElement('canvas');
+        var images = [];
+
+        try {
+            var pdf = await loadingTask.promise;
+            for (var i = 1; i <= pdf.numPages; i++) {
+                if (isCancelled()) return null;
+                window.showProgress(true, (i - 1) / pdf.numPages * 100, 'Processing page ' + i + '/' + pdf.numPages);
+
+                var pdfPage = await pdf.getPage(i);
+                var viewport = pdfPage.getViewport({ scale: dpi / 72 });
+                canvas.width = Math.round(viewport.width);
+                canvas.height = Math.round(viewport.height);
+                await pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+
+                var blob = await FileHelpers.canvasToBlob(canvas, 'image/jpeg', quality);
+                if (!blob) throw new Error('Page ' + i + ' is too large for this resolution. Choose a lower DPI.');
+                images.push({
+                    page: i,
+                    blob: blob,
+                    thumbUrl: CanvasHelpers.resizeImage(canvas, 480, 680).toDataURL('image/jpeg', 0.8)
+                });
+                pdfPage.cleanup();
+            }
+            return isCancelled() ? null : images;
+        } finally {
+            canvas.width = canvas.height = 0;
+            loadingTask.destroy();
         }
     }
 
@@ -169,18 +249,28 @@ const PdfToJpgController = (function() {
         }
 
         var convertBtn = document.getElementById('convertToJpgBtn');
-        convertBtn.disabled = true;
+        var visit = page;
+        clearResult();
+        var version = inputVersion;
+        isConverting = true;
+        updateConvertButton();
         convertBtn.textContent = 'Converting...';
 
         try {
             var dpi = parseInt(document.getElementById('jpgDpi').value);
             var quality = parseInt(document.getElementById('jpgQuality').value) / 100;
 
-            resultImages = await PDFProcessor.pdfToImages(currentFile, {
-                dpi: dpi,
-                format: 'image/jpeg',
-                quality: quality
+            var images = await renderPages(currentFile, dpi, quality, function() {
+                return !visit.isConnected || version !== inputVersion;
             });
+
+            if (!visit.isConnected) return;
+            if (!images) {
+                showToast('info', 'File or settings changed. Convert again.');
+                return;
+            }
+
+            resultImages = images;
 
             displayResults(resultImages);
             
@@ -190,11 +280,16 @@ const PdfToJpgController = (function() {
             showToast('success', 'Converted ' + resultImages.length + ' pages to JPG');
 
         } catch (error) {
+            if (!visit.isConnected) return;
             console.error('Conversion error:', error);
             showToast('error', 'Conversion failed: ' + error.message);
         } finally {
-            convertBtn.disabled = false;
-            convertBtn.textContent = 'Convert to JPG';
+            if (visit.isConnected) {
+                window.showProgress(false);
+                isConverting = false;
+                updateConvertButton();
+                convertBtn.textContent = 'Convert to JPG';
+            }
         }
     }
 
@@ -221,8 +316,7 @@ const PdfToJpgController = (function() {
         
         for (var i = 0; i < images.length; i++) {
             var img = images[i];
-            var thumbUrl = img.canvas.toDataURL('image/jpeg', 0.6);
-            
+
             html += `
                 <div class="preview-card">
                     <div class="card-header">
@@ -230,7 +324,7 @@ const PdfToJpgController = (function() {
                         <span class="page-badge">Page ${img.page}</span>
                     </div>
                     <div class="card-image" onclick="PdfToJpgController.viewImage(${i})">
-                        <img src="${thumbUrl}" alt="Page ${img.page}">
+                        <img src="${img.thumbUrl}" alt="Page ${img.page}">
                     </div>
                     <div class="card-actions">
                         <button class="btn btn-sm btn-secondary" onclick="PdfToJpgController.viewImage(${i}); event.stopPropagation();">
@@ -295,7 +389,7 @@ const PdfToJpgController = (function() {
         modal.id = 'img-preview-modal';
         modal.className = 'image-modal';
         
-        var fullUrl = imgObj.canvas.toDataURL('image/jpeg', 0.95);
+        var fullUrl = URL.createObjectURL(imgObj.blob);
         
         modal.innerHTML = `
             <div class="modal-header">
@@ -316,12 +410,18 @@ const PdfToJpgController = (function() {
         
         document.body.appendChild(modal);
         
-        document.getElementById('close-img-modal').addEventListener('click', function() { modal.remove(); });
-        document.getElementById('modal-download-btn').addEventListener('click', function() { saveImage(index); modal.remove(); });
-        modal.querySelector('.modal-content').addEventListener('click', function(e) { if (e.target === this) modal.remove(); });
+        function close() {
+            modal.remove();
+            URL.revokeObjectURL(fullUrl);
+            document.removeEventListener('keydown', closeOnEscape);
+        }
+
+        document.getElementById('close-img-modal').addEventListener('click', close);
+        document.getElementById('modal-download-btn').addEventListener('click', function() { saveImage(index); close(); });
+        modal.querySelector('.modal-content').addEventListener('click', function(e) { if (e.target === this) close(); });
         
         function closeOnEscape(e) {
-            if (e.key === 'Escape') { modal.remove(); document.removeEventListener('keydown', closeOnEscape); }
+            if (e.key === 'Escape') close();
         }
         document.addEventListener('keydown', closeOnEscape);
     }
@@ -329,13 +429,7 @@ const PdfToJpgController = (function() {
     function saveImage(index) {
         if (!resultImages[index]) return;
         var imgObj = resultImages[index];
-        var dataURL = imgObj.canvas.toDataURL('image/jpeg', 0.95);
-        var link = document.createElement('a');
-        link.download = 'page_' + imgObj.page + '.jpg';
-        link.href = dataURL;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        DownloadHelpers.downloadBlob(imgObj.blob, 'page_' + imgObj.page + '.jpg');
         showToast('success', 'Downloaded page ' + imgObj.page);
     }
 
@@ -354,8 +448,7 @@ const PdfToJpgController = (function() {
             var files = [];
             for (var i = 0; i < indices.length; i++) {
                 var img = resultImages[indices[i]];
-                var blob = await FileHelpers.canvasToBlob(img.canvas, 'image/jpeg', 0.95);
-                files.push({ filename: 'page_' + img.page + '.jpg', data: blob });
+                files.push({ filename: 'page_' + img.page + '.jpg', data: img.blob });
             }
             var zip = await ZipHelpers.createZip(files);
             DownloadHelpers.downloadBlob(zip, 'pdf_pages.zip');

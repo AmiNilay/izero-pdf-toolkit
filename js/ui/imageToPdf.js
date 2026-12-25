@@ -7,10 +7,16 @@ const ImageToPdfController = (function() {
 
     var uploadedImages = [];
     var resultPdf = null;
+    var page = null;       // This visit's markup, detached once the user opens another tool
+    var isCreating = false;
+    var inputVersion = 0;  // Goes up when the images or settings change
 
     function render() {
         var container = document.getElementById('toolContent');
         if (!container) return;
+
+        uploadedImages = [];
+        isCreating = false;
 
         container.innerHTML = `
             <div class="tool-page">
@@ -95,7 +101,20 @@ const ImageToPdfController = (function() {
             </div>
         `;
 
+        page = container.querySelector('.tool-page');
+        clearResult();
         attachEvents();
+    }
+
+    /** The PDF no longer matches what is on screen */
+    function clearResult() {
+        inputVersion++;
+        resultPdf = null;
+        document.getElementById('pdfDownloadSection').style.display = 'none';
+    }
+
+    function updateCreateButton() {
+        document.getElementById('createPdfBtn').disabled = isCreating || uploadedImages.length === 0;
     }
 
     function attachEvents() {
@@ -115,6 +134,7 @@ const ImageToPdfController = (function() {
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
                 var files = Array.from(this.files);
+                this.value = ''; // So the same file can be picked again
                 if (files.length > 0) {
                     addImages(files);
                 }
@@ -138,6 +158,10 @@ const ImageToPdfController = (function() {
             });
         }
 
+        ['pageSizeSelect', 'orientationSelect', 'fitSelect', 'pdfQualityRange'].forEach(function(id) {
+            document.getElementById(id).addEventListener('change', clearResult);
+        });
+
         if (createBtn) {
             createBtn.addEventListener('click', createPdf);
         }
@@ -158,11 +182,10 @@ const ImageToPdfController = (function() {
         }
 
         uploadedImages = uploadedImages.concat(validImages);
+        clearResult();
         updateImageList();
         updatePreview();
-        
-        var createBtn = document.getElementById('createPdfBtn');
-        if (createBtn) createBtn.disabled = false;
+        updateCreateButton();
 
         showToast('success', 'Added ' + validImages.length + ' images');
     }
@@ -201,11 +224,10 @@ const ImageToPdfController = (function() {
             btn.addEventListener('click', function() {
                 var index = parseInt(this.dataset.index);
                 uploadedImages.splice(index, 1);
+                clearResult();
                 updateImageList();
                 updatePreview();
-                if (uploadedImages.length === 0) {
-                    document.getElementById('createPdfBtn').disabled = true;
-                }
+                updateCreateButton();
             });
         });
     }
@@ -230,7 +252,7 @@ const ImageToPdfController = (function() {
                     <span class="page-number">${i + 1}</span>
                 </div>
             `;
-            setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
+
         }
         
         if (uploadedImages.length > 12) {
@@ -239,6 +261,13 @@ const ImageToPdfController = (function() {
         
         html += '</div>';
         preview.innerHTML = html;
+
+        // Once an image has loaded (or failed to) its URL is no longer needed
+        preview.querySelectorAll('img').forEach(function(img) {
+            var release = function() { URL.revokeObjectURL(img.src); };
+            img.addEventListener('load', release);
+            img.addEventListener('error', release);
+        });
     }
 
     async function createPdf() {
@@ -248,7 +277,12 @@ const ImageToPdfController = (function() {
         }
 
         var createBtn = document.getElementById('createPdfBtn');
-        createBtn.disabled = true;
+        var visit = page;
+        var images = uploadedImages.slice();
+        clearResult();
+        var version = inputVersion;
+        isCreating = true;
+        updateCreateButton();
         createBtn.textContent = 'Creating...';
 
         try {
@@ -257,13 +291,20 @@ const ImageToPdfController = (function() {
             var fit = document.getElementById('fitSelect').value;
             var quality = parseInt(document.getElementById('pdfQualityRange').value) / 100;
 
-            var pdf = await ImageProcessor.imagesToPDF(uploadedImages, {
+            var pdf = await ImageProcessor.imagesToPDF(images, {
                 pageSize: pageSize,
                 orientation: orientation,
                 fit: fit,
                 quality: quality,
-                margin: 10
+                margin: 10,
+                isCancelled: function() { return !visit.isConnected || version !== inputVersion; }
             });
+
+            if (!visit.isConnected) return;
+            if (!pdf || version !== inputVersion) {
+                showToast('info', 'Images or settings changed. Create the PDF again.');
+                return;
+            }
 
             resultPdf = pdf;
             
@@ -278,14 +319,19 @@ const ImageToPdfController = (function() {
                 sizeInfo.textContent = 'PDF Size: ' + FileHelpers.formatFileSize(pdfBytes.byteLength);
             }
 
-            showToast('success', 'PDF created with ' + uploadedImages.length + ' pages');
+            showToast('success', 'PDF created with ' + images.length + ' pages');
 
         } catch (error) {
+            if (!visit.isConnected) return;
             console.error('PDF creation error:', error);
             showToast('error', 'Failed to create PDF: ' + error.message);
         } finally {
-            createBtn.disabled = false;
-            createBtn.textContent = 'Create PDF';
+            if (visit.isConnected) {
+                window.showProgress(false);
+                isCreating = false;
+                updateCreateButton();
+                createBtn.textContent = 'Create PDF';
+            }
         }
     }
 
