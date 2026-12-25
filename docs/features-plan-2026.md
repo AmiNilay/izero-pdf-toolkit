@@ -1,3 +1,5 @@
+> **Note, December 25, 2026:** this is a historical document and describes an older state of the site. For what changed since, see the [changelog](changelog.md).
+
 # 🚀 2026-Era Feature Roadmap & Implementation Plan
 
 > **iZeroPDF Engineering Blueprint**  

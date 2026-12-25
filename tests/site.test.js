@@ -31,6 +31,21 @@ test('every script in js/ is loaded by the page', () => {
     assert.deepEqual(listJs('js').filter(name => !html.includes(`src="${name}?v=`)), []);
 });
 
+test('the app, the footers, the ?v= tags and the offline cache have the same version', () => {
+    const version = (read('js/app.js').match(/version: '(\d+\.\d+\.\d+)'/) || [])[1];
+    assert.ok(version, 'no version in js/app.js');
+    assert.equal((read('sw.js').match(/CACHE_NAME = '([^']+)'/) || [])[1], `izero-pdf-v${version}`);
+    for (const file of [...pages, 'sw.js']) {
+        const tags = [...read(file).matchAll(/\?v=([^"'\s]+)["']/g)].map(match => match[1]);
+        assert.ok(tags.length > 0, `${file} has no ?v= tags`);
+        assert.deepEqual(tags.filter(tag => tag !== version), [], file);
+    }
+    for (const page of pages) {
+        const footers = [...read(page).matchAll(/class="footer-version">([^<]*)</g)].map(match => match[1]);
+        assert.deepEqual(footers, [`v${version}`], page);
+    }
+});
+
 for (const page of pages) {
     test(`${page}: local files exist and ids are unique`, () => {
         const html = read(page).replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/g, '$1'); // Not the code of inline scripts

@@ -1,6 +1,57 @@
 # Changelog
 
-All notable changes to the Offline PDF Toolkit will be documented in this file.
+All notable changes to iZeroPDF are listed in this file.
+
+## [2.7.0] - 2026-12-25
+
+### Added
+- **Lock PDF**: choose if others may print, copy, edit or comment, and set a separate password to change these permissions.
+- **Compress PDF**: a warning before you compress a PDF with a digital signature, because the signature becomes invalid.
+
+### Fixed
+- **Merge PDF**: keeps bookmarks, and form fields can still be filled in.
+- **OCR**: shows progress for every file, not only the first one.
+- **Image Editor**: circle crops no longer have a blue ring.
+
+### Changed
+- Unused code was removed.
+- The user guide and API guide were rewritten to match the site.
+- The version is now the same everywhere, and a test checks it.
+
+---
+
+## [2.6.0] - 2026-12-25
+
+### Added
+- **Luminous design** on every page, in light and dark: one frame for all tools, search and a drop zone on the home page, and better use on phones.
+- **Merge PDF**: previews of the files, and you can change their order.
+- **Sign PDF**: several signatures in one document.
+- **Tests** run on GitHub for every push.
+
+### Security and privacy
+- **Redact PDF** removes the covered content from the file instead of only covering it, on every marked page. Before, only the page on screen was redacted. If you redacted a file with an older version, do it again.
+- **Lock PDF** uses the encryption strength you pick.
+- **Scrub Metadata** also removes XMP and other hidden metadata, and EXIF and GPS data from photos inside PDFs.
+- File names can no longer run code on the page.
+
+### Fixed
+- **PDFs with restrictions** work in every tool. If a password is needed, the message says so.
+- **Compress**: target sizes and compression levels work.
+- **Merge PDF**: page numbers work, and pages fit the chosen size without distortion.
+- **Split PDF**: split points and page ranges do what the hints say.
+- **Rotate, Organize and Remove Pages**: the saved file matches the preview.
+- **Extract Images**: finds the images and no longer hangs.
+- **Flatten Forms**: all fields and annotations are really flattened, and you see what was lost.
+- **N-Up**: blank, rotated and cropped pages come out right.
+- **Sign PDF**: image upload works, and the signature lands where you placed it.
+- **Batch Folder**: metadata removal works, and the results are reported correctly.
+- **PDF to JPG and Images to PDF**: the quality setting works, and old files no longer come back.
+- **Convert Image**: makes real BMP and ICO files, uses a white background where there is no transparency, and lists only formats that work.
+- **Photo Resizer and Resize Image**: exact preset sizes, file size limits are kept, and previews work.
+- **Crop, Rotate, Watermark and Image Editor**: the controls match the result.
+- **Navigation**: one file picker per click, a working Back button, and correct titles and links.
+
+---
 
 ## [2.1.0] - 2026-11-07
 
@@ -120,6 +171,8 @@ All notable changes to the Offline PDF Toolkit will be documented in this file.
 ---
 
 ## Future Plans
+
+These lists are from before 2.1.0. Some of it exists now, and the version numbers no longer apply.
 
 ### [2.1.0] - Planned
 - PDF to Word/Text (OCR) extraction

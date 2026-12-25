@@ -1,3 +1,5 @@
+> **Note, December 25, 2026:** this is a historical document and describes an older state of the site. For what changed since, see the [changelog](changelog.md).
+
 # Codebase Audit & Fixes Documentation
 
 This document provides a detailed record of the architectural, security, and functional audit conducted on the **iZeroPDF** codebase, detailing what was changed, how it was changed, and the criticality of each fix.

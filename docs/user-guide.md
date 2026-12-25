@@ -1,167 +1,188 @@
-# Offline PDF Toolkit - User Guide
+# iZeroPDF User Guide
 
-## Welcome
-The Offline PDF Toolkit is a 100% client-side application that runs entirely in your browser. No data is ever uploaded to any server—everything stays securely on your device.
+iZeroPDF has 30 PDF and image tools. They all run in your browser. Your files are never uploaded.
 
 ## Getting Started
 
-### Installation
-1. Visit the website.
-2. The service worker will automatically cache all assets for offline use.
-3. Click "Accept & Continue" on the cache consent dialog for the best experience.
-4. Add to your home screen for a seamless Progressive Web App (PWA) experience.
+### Open a tool
+- Pick a tool on the home page, or type in the search box there.
+- Or drop files on the home page. You then see the tools that can open them.
+- On a tool page, click the upload area or drop a file on the page.
 
-### Navigation
-Use the navigation bar at the top to switch between tools. On mobile, scroll down to explore the categorized tool grids.
+Files and preview are on the left, options are on the right. On a phone they are below each other. The button in the header switches between light and dark.
 
----
+If you change a file or a setting after you made a result, make it again. The old result is not offered any more.
 
-## Tools Guide
+### Use it offline
+On your first visit the site asks if it may save a copy of itself on your device. If you accept, the tools also open without internet. If you decline, everything still works while you are online. Your browser may also offer to install the site as an app.
 
-### 📄 PDF Tools
+OCR downloads its text reader and a language file the first time, so use it once while you are online.
 
-#### 1. PDF → JPG
-Convert PDF pages into high-quality JPG images.
-- **How to use:** Upload your PDF, select the DPI (72 for web, 150+ for print) and quality, then click "Convert to JPG".
-- **Features:** View live previews, select specific pages, save individually, or download selected pages as a ZIP file.
-- **Tips:** Higher DPI yields better quality but larger file sizes.
-
-#### 2. Images → PDF
-Convert multiple images into a single, unified PDF document.
-- **How to use:** Upload your images, choose the page size (A4, Letter, etc.), select orientation, and choose how images fit on the page.
-- **Tips:** Upload images in the desired order. You can remove images before conversion by clicking the ✕ button.
-
-#### 3. Merge PDF
-Combine multiple PDF files into one document.
-- **How to use:** Upload your PDFs, choose a page size (or auto), optionally add page numbers, and click "Merge PDFs".
-- **Tips:** The order of upload determines the order in the final merged PDF.
-
-#### 4. Split PDF
-Split a PDF into multiple smaller documents.
-- **Methods:** 
-  - *By Page Ranges:* e.g., "1-3,5,7-9"
-  - *Every N Pages:* Split every X pages
-  - *Extract Specific Pages:* Extract only selected pages
-  - *Split at Pages:* Split before specified page numbers
-- **Features:** Live preview of split parts, individual downloads, or bulk ZIP download.
-
-#### 5. Compress PDF
-Reduce PDF file size efficiently.
-- **How to use:** Upload your PDF, choose between "Quality Based" (Lossless, Balanced, Maximum) or "Target Size" (e.g., under 1MB).
-- **Tips:** The "Target Size" mode uses smart rasterization to guarantee the file meets your exact size requirement.
-
-#### 6. Rotate PDF
-Rotate pages within a PDF document.
-- **How to use:** Upload your PDF, choose a rotation angle (90°, 180°, 270°), and apply it to "All Pages" or "Specific Pages".
-- **Features:** Live page previews with individual rotate/reset buttons for precise control.
-
-#### 7. Organize PDF
-Reorder, delete, or duplicate pages in your PDF.
-- **How to use:** Upload your PDF, then drag and drop page thumbnails to reorder them. Use the ✕ button to delete pages.
-- **Tips:** Use the "Reverse All" or "Duplicate" buttons for quick bulk actions.
-
-#### 8. Remove Pages
-Visually select and remove unwanted pages from a PDF.
-- **How to use:** Upload your PDF, click on the pages you want to remove (they will be highlighted in red), and click "Remove Selected Pages".
-- **Features:** "Select All", "Deselect All", and "Invert Selection" buttons for easy management.
-
-#### 9. Lock PDF
-Password-protect your PDF documents.
-- **How to use:** Upload your PDF, enter and confirm a password (min. 4 characters), and choose an encryption level (128-bit or 256-bit).
-- **Tips:** 256-bit AES encryption provides the strongest security for sensitive documents.
-
-#### 10. Extract Images
-Extract all embedded images from a PDF.
-- **How to use:** Upload your PDF, set a minimum image size to filter out tiny icons/logos, choose the output format, and click "Extract".
-- **Tips:** PNG preserves original quality, while JPEG significantly reduces the extracted file size.
+### PDFs with a password
+- A PDF that needs a password to open cannot be used in any tool. Save a copy without the password first.
+- A PDF that opens without a password but limits printing or copying does work. The new file no longer has those limits, and the site tells you so.
 
 ---
 
-### 🖼️ Image Tools
+## Organize Pages
 
-#### 11. Resize Image
-Change the dimensions of an image.
-- **How to use:** Upload your image, set the new width and height, or use the percentage slider for quick proportional resizing.
-- **Tips:** Enable "Maintain Aspect Ratio" to prevent the image from stretching or squishing.
+### Merge PDF
+Combine two or more PDFs into one file.
+- Drag the files, or use the arrows, to change their order.
+- **Page size**: keep original sizes, match the first PDF, or use A4, Letter, Legal or A3. Pages are scaled without distortion.
+- **Add page numbers**: choose one of six positions.
+- Bookmarks are kept, and form fields can still be filled in.
+- **Limits**: a digital signature is no longer valid after merging. If two files use the same field names, the fields of one are renamed and no longer calculate by themselves. The result tells you when this happens.
 
-#### 12. Compress Image
-Reduce image file size while maintaining visual quality.
-- **How to use:** Upload your image, choose "Quality Based" compression or set a specific "Target Size" (e.g., 50 KB, 500 KB).
-- **Tips:** The binary search algorithm automatically finds the perfect balance between quality and file size.
+### Split PDF
+Cut one PDF into several files.
+- **By page ranges**: `1-3, 5, 8-` gives three files. `8-` means page 8 to the end.
+- **Every few pages**: files of equal length. The last one can be shorter.
+- **Pull out pages**: one file for each page.
+- **Cut before pages**: a new file starts at each page you list.
+- Download the files one by one or as a ZIP.
 
-#### 13. Convert Image
-Convert images between different formats seamlessly.
-- **How to use:** Upload your image and select the desired output format (JPEG, PNG, WebP, etc.).
+### Extract Pages
+The "Pull out pages" option of Split as its own tool. Type the pages you want, like `1-3, 5, 8-`. Each page becomes its own PDF.
 
-#### 14. Crop Image
-Select and crop a specific area of an image.
-- **How to use:** Upload your image, click and drag on the canvas to select the crop area, or manually enter X, Y, Width, and Height coordinates.
-- **Tips:** Use "Lock Aspect Ratio" to maintain specific proportions (like 16:9 or 1:1). The "Show Grid" overlay helps with precise alignment.
+### Organize PDF
+Drag pages to a new place or use the arrows under them. The cross deletes a page. You can also repeat the last page, reverse all pages or reset the order. Choose **Apply changes**, then download.
 
-#### 15. Rotate Image
-Rotate and flip images in any direction.
-- **How to use:** Upload your image, then use the controls to Rotate Left, Rotate Right, Flip Horizontal, or Flip Vertical.
-- **Features:** Live canvas preview updates instantly with every click.
+### Rotate PDF
+Turn all pages, or only some, 90° right, 90° left or 180°. Type pages as `1,3,5-8`. The buttons under a page turn only that page. Choose **Create rotated PDF** when the preview is right.
 
-#### 16. Watermark Image
-Add customizable text watermarks to your images.
-- **How to use:** Upload your image, enter your watermark text, and adjust the font size, opacity, and color.
-- **Tips:** The watermark tiles diagonally across the entire image for maximum protection.
-
-#### 17. Photo Resizer
-Quickly resize images to standard dimensions for specific use cases.
-- **How to use:** Upload your image and select a preset (e.g., Passport ID, Social Media Profile, etc.) for instant, perfectly sized outputs.
+### Remove Pages
+Click the pages you don't need, then choose **Remove selected pages**. **Swap selection** turns the choice around. You cannot remove every page.
 
 ---
 
-## Keyboard Shortcuts
-- `Esc` - Close dialogs or cancel operations.
-- `Enter` - Confirm or submit forms.
-- `Ctrl + Z` - Undo (where supported by the browser).
+## Convert and Extract
+
+### PDF to JPG
+Save each page as a JPG at 72, 150 or 300 DPI. A higher number is sharper and gives larger files. Download the pages one by one, or the selected ones as a ZIP. A very large page can be too big for 300 DPI. Choose a lower number then.
+
+### Images to PDF
+Put JPG, PNG, WebP, BMP or GIF images in one PDF, one per page, in the order you added them.
+- **Page size**: A4, Letter, Legal, A3 or A5, portrait or landscape.
+- **Image fit**: Contain shows the whole image, Cover fills the page and may cut the edges, Fill stretches the image.
+
+### PDF to Word
+Get the text of a PDF as a .docx file. Large text becomes a heading.
+- **Limits**: only text is converted. Pictures, tables, columns and fonts are not, and each line becomes its own paragraph. A scan has no text to convert, so use OCR for it.
+
+### Client-Side OCR
+Read the text in a scanned PDF or a photo, then copy it or save it as TXT.
+- **Languages**: English, Spanish, French, German, Italian and Portuguese.
+- **Limits**: it reads one PDF page at a time. The result is plain text, not a searchable PDF. Check it, because blurry or handwritten text is often read wrong.
+
+### Extract Images
+Save the pictures inside a PDF as PNG, JPEG or WebP. You can skip small ones, such as icons.
+- **Limits**: pictures are saved again in the format you choose, they are not the original files. Drawings made of lines and shapes are not pictures and are not found.
 
 ---
 
-## Privacy & Security
-- **100% Local Processing:** All file manipulation happens locally in your browser using WebAssembly and JavaScript.
-- **Zero Uploads:** Your files are never sent to any external server.
-- **No Tracking:** We do not use cookies, analytics, or third-party tracking scripts.
-- **Open Source:** The code is fully transparent and available for community audit.
+## Shrink and Print
+
+### Compress PDF
+- **Quality**: Lossless changes only the file structure. Balanced and Maximum also make the pictures smaller (150 and 96 DPI). Text stays text.
+- **File size**: choose a size, or type your own. The tool looks for the best quality that fits.
+- **Limits**: files up to 100 MB. Some PDFs cannot get much smaller. If a target size can only be met by turning every page into a picture, text can no longer be selected. The result tells you this, and also when the target cannot be reached.
+- Compressing makes a digital signature invalid. The tool warns you before you start.
+
+### Grayscale PDF
+Turn pages gray, or pure black and white with a threshold you set.
+- **Limits**: every page becomes a picture. Text can no longer be selected, links and form fields stop working, and the file can get larger.
+
+### N-Up Imposition
+Put 2, 4, 6 or 8 pages on each A4, Letter or Legal sheet, in portrait or landscape, with a thin line around each page if you like. Pages stay in reading order, so this does not make a folded booklet. Links on the sheets cannot be clicked.
+
+### Flatten Forms
+Turn filled-in form fields, stamps and comments into fixed page content. Links keep working.
+- **Limits**: this cannot be undone. The text of pop-up comments and files attached to a page are removed, and a digital signature becomes only a picture. The tool lists what was lost.
+
+### Batch Folder
+Run one operation on every file in a folder: remove metadata, make PDFs gray, flatten PDFs, or save images as WebP.
+- It opens PDF, JPG, PNG, WebP, BMP and AVIF. Other files are skipped and listed.
+- If the browser can write to the folder, new files go into a subfolder named `iZero_Optimized`. Otherwise you get a ZIP. Your original files are not changed.
+- Photos cleaned of metadata are saved as PNG here, which can be larger.
 
 ---
 
-## Troubleshooting
+## Protect and Review
 
-**File too large?**
-- The maximum recommended file size is 100MB. For larger files, try splitting the PDF first or compressing it.
+### Sign PDF
+Draw, type or upload a signature, then place it on any page. Drag it to move it and drag its corner to resize it. Add as many as you need.
+- With the keyboard: arrow keys move a selected signature, `+` and `-` resize it, `Delete` removes it. Hold `Shift` with the arrows for small steps.
+- **Limits**: this adds a picture of your signature. It is not a certificate-based digital signature.
 
-**Browser not supported?**
-- For the best experience, use Chrome 90+, Firefox 88+, Safari 14+, Brave or Edge 90+. Ensure your browser is updated to the latest version.
+### Lock PDF
+Add a password with 128-bit or 256-bit AES encryption.
+- The password needs at least 4 characters. A longer one is much safer. With 256-bit, use only unaccented English letters, numbers and symbols.
+- Choose if others may print, copy text, edit pages, or comment and fill in forms.
+- Set a second password if you want to change these permissions later. If you leave it empty, they cannot be lifted, so keep the original file.
+- **Limits**: PDF apps follow the permissions by choice. Only the password to open protects the content. Nobody can recover a lost password.
 
-**Processing slow?**
-- Large or high-resolution files require more processing power. Close unnecessary browser tabs to free up RAM, which significantly improves performance.
+### Redact PDF
+Drag boxes over anything private, on as many pages as you need. What you cover is removed from the file.
+- **Limits**: every marked page becomes a picture, so its text, links and form fields stop working. Bookmarks, document info, attached files and scripts are removed from the whole file, and digital signatures become invalid.
+- Only the areas you cover are removed. Look for the same details on other pages, and check the result before you share it.
 
-**Images not extracting from PDF?**
-- Some PDFs embed images in non-standard or highly compressed formats. Try lowering the "minimum size" filter, or note that some vector graphics may not be extractable as raster images.
+### Compare PDF
+Open two versions of a document to see them side by side with a picture of the differences. Red is only in the original, green is only in the revised file. You can save the picture of a page.
+- **Limits**: page 1 is compared with page 1, page 2 with page 2, and so on, by how they look. If text moved down or a page was added, everything after it is marked as changed.
+
+### Scrub Metadata
+See and remove hidden details.
+- **PDF**: removes title, author, dates, XMP metadata, and EXIF and GPS data in its photos. You can also save it with your own title and author. Page content, form entries, attached files, and names on comments and signatures stay.
+- **Photo** (JPG, PNG, WebP): the picture is saved again without EXIF and GPS data, as JPG or PNG.
 
 ---
 
-## Feedback & Support
-Found a bug or have a feature suggestion? We welcome community contributions! Please report issues or submit pull requests via our [GitHub Repository](https://github.com/AmiNilay/izero-pdf-toolkit).
+## Images
+
+Unless noted, these tools open JPG, PNG, WebP, BMP and GIF. Only the first frame of an animated GIF is used.
+
+### Remove Background
+Makes one color transparent: white, black or one you pick. **Tolerance** sets how many close shades go with it. Saves a PNG.
+- **Limits**: it works by color and does not recognize people or objects. It is made for signatures and logos on a plain background. Parts of the subject in the same color can disappear too.
+
+### Resize Image
+Type a width and height, or scale from 10% to 200%. Use **Smooth** for photos and **Nearest** for pixel art. Making an image larger does not add detail. Saves a PNG.
+
+### Crop Image
+Drag over the part you want, or type exact numbers. You can lock the aspect ratio and show a grid. Saves a PNG.
+
+### Compress Image
+Set a quality, or a largest file size. You can also set a largest width and height. If a small target needs it, the image gets fewer pixels. The result tells you when the target cannot be reached.
+
+### Convert Image
+Switch one or more images to JPG, PNG, WebP, BMP or ICO. It also opens SVG, AVIF and ICO.
+- JPG and BMP have no transparency, so clear areas become white. ICO files are at most 256 pixels.
+- HEIC photos and TIFF files open only if your browser can show them. Chrome cannot.
+
+### Rotate Image
+Turn an image in quarter turns, or flip it. Saves a PNG.
+
+### Watermark Image
+Repeat your text diagonally over the image. Set the text, size, opacity and color. Saves a PNG.
+
+### Photo Resizer
+Preset sizes for ID photos, signatures, social media, shops, ads, print and web, or your own size. Some ID presets also have a file size limit, and the tool keeps to it if it can. Fill the size and cut the edges, or show the whole photo with white borders.
+- Rules for ID photos change. Check the current ones before you send a photo.
+
+### Image Editor
+Crop to a circle, square or rounded corners, turn, flip, and add a text watermark in one of seven positions. Saves a PNG.
 
 ---
 
-## Version History
+## Problems
 
-### v2.0.0 - Major Expansion & UI Overhaul
-- Added 9 new tools: Compress PDF, Organize PDF, Remove Pages, Lock PDF, Compress Image, Convert Image, Rotate Image, Watermark Image, and Photo Resizer.
-- Completely redesigned tool UIs with live canvas previews, drag-and-drop reordering, and mobile-responsive grids.
-- Implemented smart "Target Size" compression for both PDFs and Images.
-- Enhanced security with `pdf-lib-with-encrypt` for robust 128/256-bit PDF locking.
-- Fixed icon rendering issues and improved overall app performance.
+**Which browser should I use?** The site is tested in Chrome. Other up-to-date browsers should work, but we have not tested them.
 
-### v1.0.0 - Initial Release
-- 8 core tools (PDF to Images, Images to PDF, Crop, Resize, Merge, Split, Rotate, Extract).
-- Offline support via Service Worker.
-- PWA ready with Add to Home Screen support.
-- Dark mode support.
-- Bulk ZIP file downloads.
+**It is slow or stops.** Files are processed in the memory of your device. We suggest files up to 100 MB. Close other tabs, or split a large PDF first.
+
+**A picture is not extracted.** Lower the "Skip pictures smaller than" setting. It may also be a drawing, not a picture.
+
+**Something else?** [Open an issue on GitHub](https://github.com/AmiNilay/izero-pdf-toolkit/issues).
+
+What changed in each version is in the [changelog](changelog.md).
