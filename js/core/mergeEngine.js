@@ -14,7 +14,6 @@ const MergeEngine = (function() {
     async function mergePDFs(pdfFiles, options = {}) {
         const {
             pageSize = null, // If null, use first PDF's size; 'original' keeps every page as it is
-            orientation = null, // 'portrait', 'landscape', or null
             addPageNumbers = false,
             pageNumberPosition = 'bottom-center',
             pageNumberFormat = 'Page {page} of {total}',
@@ -707,135 +706,9 @@ const MergeEngine = (function() {
         });
     }
 
-    /**
-     * Merge PDFs with page range selection
-     */
-    async function mergePDFsWithRanges(pdfFilesWithRanges) {
-        const { PDFDocument } = window.PDFLib;
-        const mergedPdf = await PDFDocument.create();
-        let totalPages = 0;
-        
-        // Calculate total pages first
-        for (const item of pdfFilesWithRanges) {
-            const arrayBuffer = await FileHelpers.readAsArrayBuffer(item.file);
-            const pdf = await PdfLoader.load(arrayBuffer, { fileName: item.file.name });
-            const pageIndices = item.pages || pdf.getPageIndices();
-            totalPages += pageIndices.length;
-        }
-        
-        let pageCounter = 0;
-        
-        for (let i = 0; i < pdfFilesWithRanges.length; i++) {
-            const { file, pages: pageIndices } = pdfFilesWithRanges[i];
-            const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-            const pdf = await PdfLoader.load(arrayBuffer, { fileName: file.name });
-            
-            const indices = pageIndices || pdf.getPageIndices();
-            const pages = await mergedPdf.copyPages(pdf, indices);
-            
-            for (const page of pages) {
-                pageCounter++;
-                mergedPdf.addPage(page);
-            }
-            
-            const progress = (i + 1) / pdfFilesWithRanges.length * 100;
-            window.showProgress(true, progress, `Merging PDF ${i + 1}/${pdfFilesWithRanges.length}`);
-        }
-        
-        window.showProgress(false);
-        return await mergedPdf.save();
-    }
-
-    /**
-     * Reorder pages in a PDF
-     */
-    async function reorderPages(pdfFile, newOrder) {
-        const { PDFDocument } = window.PDFLib;
-        const arrayBuffer = await FileHelpers.readAsArrayBuffer(pdfFile);
-        const pdf = await PdfLoader.load(arrayBuffer);
-        const newPdf = await PDFDocument.create();
-        
-        const pages = await newPdf.copyPages(pdf, newOrder);
-        for (const page of pages) {
-            newPdf.addPage(page);
-        }
-        
-        return await newPdf.save();
-    }
-
-    /**
-     * Insert blank pages into PDF
-     */
-    async function insertBlankPages(pdfFile, positions, pageSize = null) {
-        const { PDFDocument } = window.PDFLib;
-        const arrayBuffer = await FileHelpers.readAsArrayBuffer(pdfFile);
-        const pdf = await PdfLoader.load(arrayBuffer);
-        const newPdf = await PDFDocument.create();
-        
-        const totalPages = pdf.getPageCount();
-        let pageCounter = 0;
-        
-        for (let i = 0; i < totalPages; i++) {
-            // Insert blank page before this page if position matches
-            if (positions.includes(i + 1)) {
-                const blankPage = newPdf.addPage();
-                pageCounter++;
-            }
-            
-            const [page] = await newPdf.copyPages(pdf, [i]);
-            newPdf.addPage(page);
-            pageCounter++;
-        }
-        
-        // Insert blank pages at the end
-        const endPositions = positions.filter(p => p === totalPages + 1);
-        for (const pos of endPositions) {
-            newPdf.addPage();
-        }
-        
-        return await newPdf.save();
-    }
-
-    /**
-     * Get page ranges from string input
-     */
-    function parsePageRanges(rangeStr, totalPages) {
-        if (!rangeStr || rangeStr.trim() === '') {
-            return Array.from({ length: totalPages }, (_, i) => i);
-        }
-        
-        const pages = [];
-        const parts = rangeStr.split(',').map(s => s.trim());
-        
-        for (const part of parts) {
-            if (part.includes('-')) {
-                const [start, end] = part.split('-').map(Number);
-                for (let i = start; i <= end; i++) {
-                    if (i >= 1 && i <= totalPages) {
-                        pages.push(i - 1); // 0-indexed
-                    }
-                }
-            } else {
-                const page = Number(part);
-                if (page >= 1 && page <= totalPages) {
-                    pages.push(page - 1);
-                }
-            }
-        }
-        
-        return [...new Set(pages)].sort((a, b) => a - b);
-    }
-
     // Public API
     return {
-        mergePDFs,
-        mergePDFsWithRanges,
-        reorderPages,
-        insertBlankPages,
-        parsePageRanges
+        mergePDFs
     };
 
 })();
-
-// Make MergeEngine globally available
-window.MergeEngine = MergeEngine;

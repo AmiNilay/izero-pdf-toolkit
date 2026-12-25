@@ -457,5 +457,3 @@ const LockToolController = (function() {
 
     return { render: render };
 })();
-
-window.LockToolController = LockToolController;

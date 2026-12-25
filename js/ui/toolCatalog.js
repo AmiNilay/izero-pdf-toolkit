@@ -88,12 +88,9 @@ const ToolCatalog = (function() {
     }
 
     return {
-        tools: TOOLS,
         get: function(id) { return Object.prototype.hasOwnProperty.call(TOOLS, id) ? TOOLS[id] : null; },
         kindOf: kindOf,
         extensionOf: extensionOf,
         toolsFor: toolsFor
     };
 })();
-
-window.ToolCatalog = ToolCatalog;

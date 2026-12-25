@@ -701,28 +701,10 @@ const CompressEngine = (function() {
         };
     }
 
-    async function batchCompressImages(files, options = {}) {
-        const results = [];
-        const total = files.length;
-        for (let i = 0; i < total; i++) {
-            const result = await compressImage(files[i], options);
-            results.push(result);
-            const progress = (i + 1) / total * 100;
-            if (typeof window.showProgress === 'function') {
-                window.showProgress(true, progress, `Compressing image ${i + 1}/${total}`);
-            }
-        }
-        if (typeof window.showProgress === 'function') window.showProgress(false);
-        return results;
-    }
-
     return {
         compressPDF,
         compressImage,
         compressToTargetSize,
-        batchCompressImages,
         isSigned
     };
 })();
-
-window.CompressEngine = CompressEngine;

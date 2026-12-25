@@ -212,5 +212,3 @@ const WatermarkToolController = (function() {
         render: render 
     };
 })();
-
-window.WatermarkToolController = WatermarkToolController;

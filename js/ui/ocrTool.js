@@ -206,7 +206,6 @@ const OcrToolController = (function() {
 
             displayResult(extractedText, result.confidence);
 
-            if (typeof incrementFileCount === 'function') incrementFileCount();
             if (typeof showToast === 'function') showToast('success', 'OCR extraction finished!');
 
         } catch (err) {

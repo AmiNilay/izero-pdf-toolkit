@@ -228,9 +228,6 @@ function renderFlattenTool() {
                 : 'No visible form fields or annotations had to be drawn into the page.';
             showNotes(resultNotes, FlattenEngine.describeWarnings(report));
             resultPanel.style.display = 'block';
-            if (typeof window.incrementFileCount === 'function') {
-                window.incrementFileCount();
-            }
         } catch (err) {
             if (version !== fileVersion || !panel.isConnected) return;
             console.error('Flatten error:', err);

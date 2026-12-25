@@ -51,14 +51,6 @@ const Router = (function() {
         'image-editor': { title: 'Image Editor', render: renderImageEditor }
     };
 
-    const pageRoutes = {
-        'privacy': 'privacy.html',
-        'open-source': 'open-source.html',
-        'github': 'github.html',
-        'license': 'license.html',
-        'support': 'support.html'
-    };
-
     const homeTitle = document.title;
     let currentRoute = 'home';
     let homeScroll = 0; // Where the visitor was on the home page, for the Back button
@@ -166,15 +158,6 @@ const Router = (function() {
         return currentRoute;
     }
 
-    function isFooterPage() {
-        var path = window.location.pathname;
-        return path.includes('privacy') ||
-               path.includes('open-source') ||
-               path.includes('github') ||
-               path.includes('license') ||
-               path.includes('support');
-    }
-
     function showPage(pageId) {
         var homePage = document.getElementById('page-home');
         var toolContent = document.getElementById('toolContent');
@@ -261,12 +244,7 @@ const Router = (function() {
     return {
         init: init,
         navigate: navigate,
-        getCurrentRoute: getCurrentRoute,
-        routes: routes,
-        pageRoutes: pageRoutes,
-        isFooterPage: isFooterPage
+        getCurrentRoute: getCurrentRoute
     };
 
 })();
-
-window.Router = Router;

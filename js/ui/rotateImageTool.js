@@ -8,7 +8,6 @@ const RotateImageToolController = (function() {
     let currentRotation = 0;
     let flipH = 1;
     let flipV = 1;
-    let originalImage = null;
 
     function render() {
         const container = document.getElementById('toolContent');
@@ -133,7 +132,6 @@ const RotateImageToolController = (function() {
             const img = new Image();
             img.onload = function() {
                 currentImage = img;
-                originalImage = img;
                 currentRotation = 0;
                 flipH = 1;
                 flipV = 1;
@@ -224,5 +222,3 @@ const RotateImageToolController = (function() {
         render: render 
     };
 })();
-
-window.RotateImageToolController = RotateImageToolController;

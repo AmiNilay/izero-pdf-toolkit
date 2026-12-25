@@ -848,7 +848,6 @@ const SignToolController = (function() {
             // Trigger immediate download
             saveAs(blob, outName);
 
-            if (typeof incrementFileCount === 'function') incrementFileCount();
             showToast('success', 'Signed PDF saved');
 
         } catch (err) {

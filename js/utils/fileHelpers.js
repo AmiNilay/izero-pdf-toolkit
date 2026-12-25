@@ -30,18 +30,6 @@ const FileHelpers = (function() {
     }
 
     /**
-     * Read file as Text
-     */
-    function readAsText(file) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = reject;
-            reader.readAsText(file);
-        });
-    }
-
-    /**
      * Load image from file
      */
     function loadImage(file) {
@@ -82,15 +70,6 @@ const FileHelpers = (function() {
             img.onerror = reject;
             img.src = dataURL;
         });
-    }
-
-    /**
-     * Create a downloadable file from data
-     */
-    function createDownload(data, filename, mimeType = 'application/octet-stream') {
-        const blob = new Blob([data], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        return { url, blob, filename };
     }
 
     /**
@@ -141,52 +120,6 @@ const FileHelpers = (function() {
     }
 
     /**
-     * Check if file is valid
-     */
-    function isValidFile(file, allowedTypes = null) {
-        if (!file) return false;
-        if (!(file instanceof File) && !(file instanceof Blob)) return false;
-        if (allowedTypes) {
-            const type = file.type;
-            const ext = getFileExtension(file.name || '');
-            return allowedTypes.some(t => 
-                type === t || 
-                ext === t.replace('image/', '').replace('application/', '')
-            );
-        }
-        return true;
-    }
-
-    /**
-     * Create file from blob
-     */
-    function createFileFromBlob(blob, filename, mimeType) {
-        return new File([blob], filename, { type: mimeType || blob.type });
-    }
-
-    /**
-     * Merge multiple blobs
-     */
-    function mergeBlobs(blobs, mimeType = 'application/octet-stream') {
-        return new Blob(blobs, { type: mimeType });
-    }
-
-    /**
-     * DataURL to Blob
-     */
-    function dataURLToBlob(dataURL) {
-        const parts = dataURL.split(',');
-        const mimeType = parts[0].match(/:(.*?);/)[1];
-        const byteString = atob(parts[1]);
-        const ab = new ArrayBuffer(byteString.length);
-        const ia = new Uint8Array(ab);
-        for (let i = 0; i < byteString.length; i++) {
-            ia[i] = byteString.charCodeAt(i);
-        }
-        return new Blob([ab], { type: mimeType });
-    }
-
-    /**
      * Canvas to Blob
      */
     function canvasToBlob(canvas, mimeType = 'image/png', quality = 0.92) {
@@ -213,24 +146,15 @@ const FileHelpers = (function() {
         escapeHtml,
         readAsArrayBuffer,
         readAsDataURL,
-        readAsText,
         loadImage,
         createPreviewImage,
         loadImageFromDataURL,
-        createDownload,
         downloadFile,
         downloadBlob,
         formatFileSize,
         getFileExtension,
         getFileNameWithoutExtension,
-        isValidFile,
-        createFileFromBlob,
-        mergeBlobs,
-        dataURLToBlob,
         canvasToBlob
     };
 
 })();
-
-// Make FileHelpers globally available
-window.FileHelpers = FileHelpers;

@@ -393,5 +393,3 @@ const MergeToolController = (function() {
 
     return { render: render };
 })();
-
-window.MergeToolController = MergeToolController;

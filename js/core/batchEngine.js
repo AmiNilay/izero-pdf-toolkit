@@ -251,7 +251,3 @@ const BatchEngine = (function() {
         processBatch
     };
 })();
-
-if (typeof window !== 'undefined') {
-    window.BatchEngine = BatchEngine;
-}

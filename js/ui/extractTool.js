@@ -422,5 +422,3 @@ const ExtractToolController = (function() {
     };
 
 })();
-
-window.ExtractToolController = ExtractToolController;

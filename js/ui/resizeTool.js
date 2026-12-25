@@ -301,5 +301,3 @@ const ResizeToolController = (function() {
 
     return { render: render };
 })();
-
-window.ResizeToolController = ResizeToolController;

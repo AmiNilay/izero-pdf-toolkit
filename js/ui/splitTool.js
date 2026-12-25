@@ -493,5 +493,3 @@ const SplitToolController = (function() {
 
     return { render: render };
 })();
-
-window.SplitToolController = SplitToolController;
