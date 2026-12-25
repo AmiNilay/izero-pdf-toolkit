@@ -28,6 +28,9 @@
 .desk h2, .opt h2 { font-size: 25px; line-height: 1.2; font-weight: 720; font-stretch: 106%; letter-spacing: -.03em; }
 .desk h3, .desk h4 { font-size: 18px; line-height: 1.3; font-weight: 700; letter-spacing: -.025em; }
 
+/* Next to a long list of options the empty drop zone stops growing */
+.desk:not(:has(> .file-info:not([style*="display: none"]), > .file-list:not(:empty), > .preview-area:not([style*="display: none"]))) { max-height: 700px; }
+
 .panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; }
 .panel-head > span { color: var(--mut); }
 
@@ -149,6 +152,7 @@
 
 .hint-text { font-size: 14px; line-height: 1.45; font-weight: 450; color: var(--mut); }
 .choice-note { margin-top: -13px; }
+.field > .choice-note { margin-top: -2px; }
 
 :is(#toolContent, .image-modal) :is(select, textarea, input[type="text"], input[type="password"], input[type="number"]) {
     width: 100%;
@@ -276,6 +280,8 @@ label:has(> select.replaced) { position: relative; }
 
 /* Groups of small buttons */
 .editor-buttons, .preset-buttons, .button-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.editor-buttons.three { grid-template-columns: repeat(3, 1fr); }
+.editor-buttons .btn { padding-inline: 8px; }
 .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .mode-toggle { display: flex; padding: 5px; border-radius: 18px; background: color-mix(in srgb, var(--c) 9%, var(--card)); box-shadow: inset 0 1px 3px rgba(13, 42, 110, .12); }
 .mode-toggle .btn { flex: 1; min-height: 44px; padding: 4px 8px; border-radius: 14px; font-weight: 600; font-size: 15px; color: var(--ink); background: none; box-shadow: none; }
@@ -517,3 +523,55 @@ label:has(> select.replaced) { position: relative; }
     .selection-count { width: 100%; margin: 0; }
     .takes-one .drop-anywhere { display: none; }
 }
+
+/* ---------- Parts of single tools ---------- */
+
+.file-text { flex: 1; display: grid; min-width: 0; }
+.file-text strong { font-weight: 650; }
+.file-text span { font-size: 14.5px; font-weight: 450; color: var(--mut); }
+.file-info.folder::before { content: "folder_open"; }
+.file-info.folder { flex-wrap: wrap; }
+
+.viewer:empty { display: none; }
+.viewer-note { padding: 40px 10px; color: var(--mut); }
+.preview-box:empty { display: none; }
+.flip-v .material-symbols-outlined { transform: rotate(90deg); }
+.range-ends { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; color: var(--mut); }
+.template-list { display: grid; gap: 8px; max-height: 330px; overflow-y: auto; margin: -4px; padding: 4px; }
+.template-list .btn { justify-content: space-between; text-align: left; font-weight: 600; }
+.template-list .btn span { font-size: 13.5px; font-weight: 450; color: var(--mut); }
+.ticks { display: grid; gap: 14px; padding: 0; list-style: none; }
+.ticks li { display: flex; gap: 12px; line-height: 1.4; }
+.ticks .material-symbols-outlined { color: var(--ct); }
+.issue-list { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; padding: 0; list-style: none; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.issue-list[style*="display: none"] { display: none !important; }
+.issue-list li { padding: 10px 14px; border-radius: 14px; background: var(--shrW); color: var(--shrT); }
+.zone-icon { width: 128px; height: 128px; filter: drop-shadow(0 18px 18px color-mix(in srgb, var(--c) 35%, transparent)); }
+.zone-page { width: 104px; color: var(--c); filter: drop-shadow(0 14px 16px rgba(4, 20, 80, .22)); }
+.legend .was { background: #DC2626; }
+.legend .now { background: #16A34A; }
+
+/* ---------- Bridge for tools that still carry their old inline styles ----------
+   Tools whose files are being changed elsewhere: compress, merge, extract, sign,
+   rotate, nup, flatten, split, metadata, redact. Remove this block once their markup is rewritten. */
+
+.desk [style*="solid var(--dp-color-ink)"]:not(canvas, img) { border: 0 !important; border-radius: 20px; }
+.desk [style*="border: 1px solid var(--dp-color-ink)"], .desk [style*="border: 2px solid var(--dp-color-ink)"] { box-shadow: 0 0 0 1px var(--line), var(--sh1); }
+.desk [style*="border-bottom: 2px solid"], .desk [style*="border-top: 2px solid"], .desk tr[style] { border-radius: 0; box-shadow: none; }
+.desk canvas[style*="solid var(--dp-color-ink)"], .desk img[style*="solid var(--dp-color-ink)"] { border: 1px solid var(--field-line) !important; border-radius: 18px; }
+.desk [style*="text-transform: uppercase"] { text-transform: none !important; letter-spacing: -.015em !important; font-size: 15px !important; }
+.desk strong[style*="text-transform: uppercase"], .desk h4[style*="text-transform: uppercase"] { font-size: 18px !important; }
+.desk .tool-main-grid { max-width: none !important; }
+.desk .tool-main-grid, .desk .tool-main-grid > .upload-dropzone { flex: 1; }
+.desk .upload-dropzone[style] { border: 0 !important; border-radius: 28px; background: var(--cw) !important; }
+.desk .upload-dropzone[style*="display: none"], .desk .upload-area[style*="display: none"] { display: none !important; }
+.desk .upload-dropzone[style*="display: block"] { display: flex !important; }
+.desk :is(#nupPanel, #flattenPanel) { padding: 0 !important; background: none !important; box-shadow: none; }
+.desk [style*="height: 8px"] { height: 14px !important; overflow: hidden; }
+.desk [style*="height: 8px"] > div { border-radius: 7px; background: linear-gradient(90deg, #0B45FF, #12B4F5) !important; }
+.desk [style*="background: var(--dp-color-ink); color: #fff"], .desk [style*="background: var(--dp-color-accent); color: #ffffff"] { color: var(--ct) !important; background: var(--cw) !important; border-radius: 10px; font-size: 14px !important; }
+.desk [style*="color: #15803d"] { color: var(--conT) !important; }
+.desk :is(#signWorkspace, #redactWorkspace, #metadataWorkspace) > * + * { margin-top: 24px; }
+.desk .settings-group[style*="flex-direction: column"] { padding: 22px; border-radius: 24px; background: color-mix(in srgb, var(--card) 80%, transparent); box-shadow: 0 0 0 1px var(--line), var(--sh1); }
+.desk :is(#signWorkspace, #redactWorkspace, #metadataWorkspace) label { font-weight: 650; }
+#pdf-preview-modal { padding: 20px !important; background: var(--scrim) !important; }

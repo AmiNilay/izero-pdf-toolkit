@@ -18,120 +18,66 @@ function renderBatchTool() {
     const isFsaSupported = BatchEngine.hasDirectoryPicker();
 
     container.innerHTML = `
-        <div class="tool-workspace">
-            <div class="tool-header">
-                <button class="btn btn-secondary btn-sm" id="backToHomeBtn">
-                    <span class="material-symbols-outlined">arrow_back</span> Back
-                </button>
-                <div class="tool-title-group">
-                    <span class="tool-index">09 / WORKFLOW AUTOMATION</span>
-                    <h2>Batch Folder Processing</h2>
-                    <p>Process entire local folders of PDFs and images in-place using the modern File System Access API without individual download prompts.</p>
+            <div class="tool-page">
+                <div class="upload-dropzone" id="batchDropzone" data-plain>
+                    <svg class="ic zone-icon" aria-hidden="true"><use href="#i-batch-folder"/></svg>
+                    <div class="drop-copy">
+                        <p class="upload-text">Choose a folder</p>
+                        <p class="upload-hint">
+                            ${isFsaSupported ? 'Finished files are saved in a new subfolder inside it. Your originals stay as they are.' : 'Finished files are packed into one ZIP. Your originals stay as they are.'}
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="selectFolderBtn"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span> Choose folder</button>
+                    <input type="file" id="batchFallbackInput" webkitdirectory directory multiple aria-hidden="true" tabindex="-1">
+                </div>
+
+                <div id="batchPanel" class="preview-area" style="display: none;">
+                    <div class="file-info folder">
+                        <div class="file-text"><strong id="batchFolderTitle"></strong><span id="batchCountSummary"></span></div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="changeFolderBtn">Change folder</button>
+                    </div>
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="Files in the folder">
+                        <table>
+                            <thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">Type</th></tr></thead>
+                            <tbody id="batchFilesTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="settings-group">
+                    <div class="field">
+                        <label for="batchOperationSelect">Do this to every file</label>
+                        <select id="batchOperationSelect">
+                            <option value="scrub-metadata">Remove metadata (Hidden details in PDFs and photos)</option>
+                            <option value="grayscale-pdf">Make PDFs gray (To save toner)</option>
+                            <option value="flatten-pdf">Flatten PDFs (Fixes forms and notes in place)</option>
+                            <option value="convert-to-webp">Images to WebP (For smaller images)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="startBatchBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span> Process files</button>
+
+                <div class="progress-container" id="batchProgressContainer" role="status">
+                    <div class="progress-bar" id="batchProgressBar"></div>
+                    <div class="progress-text"><span id="batchProgressStatus">Processing files...</span> <span id="batchProgressPercent">0%</span></div>
+                </div>
+
+                <div id="batchResultPanel" class="result-section" style="display: none;">
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                        <div>
+                            <strong id="batchResultTitle">All files processed</strong>
+                            <p id="batchResultDesc"></p>
+                        </div>
+                    </div>
+                    <ul id="batchResultIssues" class="issue-list" style="display: none;"></ul>
+                    <button type="button" class="btn btn-success" id="downloadZipBtn" style="display: none;"><span class="material-symbols-outlined" aria-hidden="true">folder_zip</span> Download ZIP</button>
                 </div>
             </div>
-
-            <div class="tool-main-grid" style="display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 960px; margin: 0 auto;">
-                <!-- Mode Status Banner -->
-                <div style="background: var(--dp-color-surface); padding: 12px 16px; border: 1px solid var(--dp-color-ink); display: flex; justify-content: space-between; align-items: center;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span class="material-symbols-outlined" style="color: ${isFsaSupported ? '#16a34a' : 'var(--dp-color-ink)'};">
-                            ${isFsaSupported ? 'check_circle' : 'folder_zip'}
-                        </span>
-                        <strong style="font-size: 13px;">
-                            ${isFsaSupported ? 'File System Access API: Active (Direct In-Place Writing)' : 'Standard Batch Mode (ZIP Download Fallback)'}
-                        </strong>
-                    </div>
-                    <span style="font-size: 11px; text-transform: uppercase; font-weight: 700; opacity: 0.7;">100% Client-Side</span>
-                </div>
-
-                <!-- Folder Selector Dropzone -->
-                <div class="upload-dropzone" id="batchDropzone" style="border: 2px dashed var(--dp-color-ink); padding: 48px 24px; text-align: center; cursor: pointer; background: var(--dp-color-surface);">
-                    <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 12px; display: block;">folder_open</span>
-                    <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Select a Local Folder</h3>
-                    <p style="font-size: 14px; opacity: 0.7; margin-bottom: 16px;">
-                        ${isFsaSupported ? 'Pick a folder on your computer to process files directly inside it.' : 'Choose a folder or drop multiple files to batch process.'}
-                    </p>
-                    <button class="btn btn-primary" type="button" id="selectFolderBtn">
-                        <span class="material-symbols-outlined">folder</span> Choose Folder
-                    </button>
-                    <input type="file" id="batchFallbackInput" webkitdirectory directory multiple style="display: none;">
-                </div>
-
-                <!-- Processing & Scanned Files Panel -->
-                <div id="batchPanel" style="display: none; border: 2px solid var(--dp-color-ink); padding: 24px; background: var(--dp-color-ground);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 16px; margin-bottom: 20px;">
-                        <div>
-                            <strong id="batchFolderTitle" style="font-size: 16px; display: block;">Local Folder</strong>
-                            <span id="batchCountSummary" style="font-size: 13px; font-weight: 700; color: #16a34a;">0 files found</span>
-                        </div>
-                        <button class="btn btn-secondary btn-sm" id="changeFolderBtn">Change Folder</button>
-                    </div>
-
-                    <!-- Batch Operation Options -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px;">
-                        <div>
-                            <label style="display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Batch Operation</label>
-                            <select id="batchOperationSelect" style="width: 100%; padding: 10px; border: 2px solid var(--dp-color-ink); background: var(--dp-color-ground); font-weight: 700;">
-                                <option value="scrub-metadata">Scrub Privacy Metadata & EXIF</option>
-                                <option value="grayscale-pdf">Grayscale Print Optimizer (PDFs)</option>
-                                <option value="flatten-pdf">Flatten Forms & Annotations (PDFs)</option>
-                                <option value="convert-to-webp">Convert Images to WebP</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Scanned Files List -->
-                    <div style="margin-bottom: 20px;">
-                        <h4 style="font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Files to Process</h4>
-                        <div style="max-height: 220px; overflow-y: auto; border: 1px solid var(--dp-color-ink);">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                                <thead>
-                                    <tr style="background: var(--dp-color-surface); border-bottom: 1px solid var(--dp-color-ink); text-align: left;">
-                                        <th style="padding: 6px 12px;">File Name</th>
-                                        <th style="padding: 6px 12px;">Size</th>
-                                        <th style="padding: 6px 12px;">Type</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="batchFilesTable"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- Progress Rail -->
-                    <div id="batchProgressContainer" style="display: none; margin-bottom: 20px;">
-                        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
-                            <span id="batchProgressStatus">Processing batch...</span>
-                            <span id="batchProgressPercent">0%</span>
-                        </div>
-                        <div style="height: 8px; width: 100%; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink);">
-                            <div id="batchProgressBar" style="height: 100%; width: 0%; background: var(--dp-color-ink); transition: width 0.1s ease;"></div>
-                        </div>
-                    </div>
-
-                    <div style="display: flex; justify-content: flex-end; gap: 12px;">
-                        <button class="btn btn-primary" id="startBatchBtn" style="min-width: 220px;">
-                            <span class="material-symbols-outlined">play_arrow</span> Run Batch Processing
-                        </button>
-                    </div>
-
-                    <!-- Result Panel -->
-                    <div id="batchResultPanel" style="display: none; margin-top: 24px; padding: 16px; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                        <div>
-                            <span id="batchResultTitle" style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #16a34a; display: block;">✔ Batch Finished</span>
-                            <span id="batchResultDesc" style="font-size: 13px; opacity: 0.85;">All files processed successfully.</span>
-                        </div>
-                        <button class="btn btn-primary" id="downloadZipBtn" style="display: none;">
-                            <span class="material-symbols-outlined">download</span> Download Processed ZIP
-                        </button>
-                        <ul id="batchResultIssues" style="display: none; flex-basis: 100%; max-height: 220px; overflow-y: auto; margin: 0; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere;"></ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
+        `;
 
     // Elements
-    const backBtn = document.getElementById('backToHomeBtn');
     const dropzone = document.getElementById('batchDropzone');
     const selectFolderBtn = document.getElementById('selectFolderBtn');
     const fallbackInput = document.getElementById('batchFallbackInput');
@@ -152,16 +98,12 @@ function renderBatchTool() {
     const resultDesc = document.getElementById('batchResultDesc');
     const downloadZipBtn = document.getElementById('downloadZipBtn');
 
-    backBtn.addEventListener('click', () => {
-        if (typeof Router !== 'undefined') Router.navigate('home');
-    });
-
     selectFolderBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (isFsaSupported) {
             try {
                 currentDirHandle = await BatchEngine.pickDirectory();
-                folderTitle.textContent = 'Folder: ' + currentDirHandle.name;
+                folderTitle.textContent = currentDirHandle.name;
                 scannedFiles = await BatchEngine.scanDirectory(currentDirHandle);
                 renderScannedFiles();
             } catch (err) {
@@ -182,7 +124,7 @@ function renderBatchTool() {
     fallbackInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length > 0) {
             currentDirHandle = null;
-            folderTitle.textContent = 'Selected Folder (' + e.target.files.length + ' files)';
+            folderTitle.textContent = (e.target.files[0].webkitRelativePath || '').split('/')[0] || 'Your files';
             scannedFiles = Array.from(e.target.files).map(f => ({
                 file: f,
                 name: f.name,
@@ -197,8 +139,10 @@ function renderBatchTool() {
         scannedFiles = [];
         currentDirHandle = null;
         panel.style.display = 'none';
-        dropzone.style.display = 'block';
+        dropzone.style.display = '';
+        fallbackInput.value = '';
         resultPanel.style.display = 'none';
+        startBtn.disabled = true;
     });
 
     function formatBytes(bytes) {
@@ -211,20 +155,22 @@ function renderBatchTool() {
         const supportedCount = scannedFiles.filter(f => BatchEngine.isSupportedFile(f.name)).length;
         const unsupportedCount = scannedFiles.length - supportedCount;
         if (supportedCount === 0) {
-            alert('No supported PDF or image files found in the selected folder.');
+            showToast('error', 'There are no PDFs or images this tool can open in there');
             return;
         }
 
         dropzone.style.display = 'none';
         panel.style.display = 'block';
-        countSummary.textContent = `${supportedCount} file(s) ready for batch processing` +
-            (unsupportedCount > 0 ? `, ${unsupportedCount} unsupported file(s) will be skipped` : '');
+        resultPanel.style.display = 'none';
+        startBtn.disabled = false;
+        countSummary.textContent = `${supportedCount} ${supportedCount === 1 ? 'file' : 'files'} ready` +
+            (unsupportedCount > 0 ? `, ${unsupportedCount} will be skipped` : '');
 
         filesTable.innerHTML = scannedFiles.map(f => `
-            <tr style="border-bottom: 1px solid #e0e0e0;">
-                <td style="padding: 6px 12px; font-weight: 700;">${FileHelpers.escapeHtml(f.name)}</td>
-                <td style="padding: 6px 12px; opacity: 0.8;">${formatBytes(f.size)}</td>
-                <td style="padding: 6px 12px; font-family: monospace; font-size: 11px;">${FileHelpers.escapeHtml(f.name.split('.').pop().toUpperCase())}</td>
+            <tr>
+                <td>${FileHelpers.escapeHtml(f.name)}</td>
+                <td>${formatBytes(f.size)}</td>
+                <td>${FileHelpers.escapeHtml(f.name.split('.').pop().toUpperCase())}</td>
             </tr>
         `).join('');
     }
@@ -233,24 +179,22 @@ function renderBatchTool() {
         const { succeeded, failed, skipped } = result;
 
         if (succeeded === 0) {
-            resultTitle.textContent = '✖ No Files Processed';
-            resultTitle.style.color = '#dc2626';
+            resultTitle.textContent = 'No files processed';
         } else if (failed > 0) {
-            resultTitle.textContent = '⚠ Batch Finished With Errors';
-            resultTitle.style.color = '#b45309';
+            resultTitle.textContent = 'Finished, with some errors';
         } else {
-            resultTitle.textContent = '✔ Batch Finished';
-            resultTitle.style.color = '#16a34a';
+            resultTitle.textContent = 'All files processed';
         }
+        resultTitle.closest('.result-card').classList.toggle('success', succeeded > 0 && failed === 0);
 
         let destination = 'Nothing was saved.';
         if (result.savedInPlace) {
-            destination = 'Processed files were saved to the "iZero_Optimized" subfolder in your directory.';
+            destination = 'The new files are in the "iZero_Optimized" subfolder.';
         } else if (result.zipBlob) {
-            destination = 'Processed files are ready in the ZIP package.';
+            destination = 'The new files are in the ZIP.';
         }
         resultDesc.textContent = `${succeeded} succeeded, ${failed} failed, ${skipped} skipped. ${destination}`;
-        downloadZipBtn.style.display = result.zipBlob ? 'inline-block' : 'none';
+        downloadZipBtn.style.display = result.zipBlob ? 'flex' : 'none';
 
         // Failures first, then skipped files
         const issues = result.results.filter(r => r.status === 'error')
@@ -261,7 +205,7 @@ function renderBatchTool() {
             return li;
         }));
         resultIssues.style.display = issues.length > 0 ? 'block' : 'none';
-        resultPanel.style.display = 'flex';
+        resultPanel.style.display = 'block';
     }
 
     startBtn.addEventListener('click', async () => {
@@ -292,7 +236,7 @@ function renderBatchTool() {
             }
         } catch (err) {
             console.error('Batch error:', err);
-            alert('Error running batch: ' + err.message);
+            showToast('error', 'Error processing files: ' + err.message);
         } finally {
             startBtn.disabled = false;
             progressContainer.style.display = 'none';

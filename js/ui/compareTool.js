@@ -21,102 +21,64 @@ function renderCompareTool() {
     let lastDiffCanvas = null;
 
     container.innerHTML = `
-        <div class="tool-workspace">
-            <div class="tool-header">
-                <button class="btn btn-secondary btn-sm" id="backToHomeBtn">
-                    <span class="material-symbols-outlined">arrow_back</span> Back
-                </button>
-                <div class="tool-title-group">
-                    <span class="tool-index">08 / COMPARISON</span>
-                    <h2>Visual PDF Diff & Contract Comparator</h2>
-                    <p>Compare two versions of a contract, architectural drawing, or proposal. Deletions in red, additions in green.</p>
-                </div>
-            </div>
-
-            <div class="tool-main-grid" style="display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 1100px; margin: 0 auto;">
-                <!-- Dual Upload Dropzones -->
-                <div id="dualDropzoneContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
-                    <!-- Dropzone A -->
-                    <div class="upload-dropzone" id="dropzoneA" style="border: 2px dashed var(--dp-color-ink); padding: 36px 20px; text-align: center; cursor: pointer; background: var(--dp-color-surface);">
-                        <span class="material-symbols-outlined" style="font-size: 40px; margin-bottom: 8px; display: block;">description</span>
-                        <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">Document A (Original)</h4>
-                        <p id="labelA" style="font-size: 13px; opacity: 0.7; margin-top: 8px;">Drop original PDF here or click to browse</p>
-                        <input type="file" id="inputA" accept=".pdf,application/pdf" style="display: none;">
+            <div class="tool-page">
+                <div id="dualDropzoneContainer" class="zone-pair">
+                    <div class="upload-dropzone" id="dropzoneA" data-plain>
+                        <svg class="zone-page" viewBox="0 0 150 196" aria-hidden="true"><use href="#page"/></svg>
+                        <div class="drop-copy">
+                            <p class="upload-text">Original</p>
+                            <p class="upload-hint" id="labelA">Drop the first version here</p>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" id="btnSelectA" aria-label="Choose the original PDF">Choose PDF</button>
+                        <input type="file" id="inputA" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
                     </div>
-
-                    <!-- Dropzone B -->
-                    <div class="upload-dropzone" id="dropzoneB" style="border: 2px dashed var(--dp-color-ink); padding: 36px 20px; text-align: center; cursor: pointer; background: var(--dp-color-surface);">
-                        <span class="material-symbols-outlined" style="font-size: 40px; margin-bottom: 8px; display: block;">edit_document</span>
-                        <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">Document B (Revised)</h4>
-                        <p id="labelB" style="font-size: 13px; opacity: 0.7; margin-top: 8px;">Drop revised PDF here or click to browse</p>
-                        <input type="file" id="inputB" accept=".pdf,application/pdf" style="display: none;">
+                    <div class="upload-dropzone" id="dropzoneB" data-plain>
+                        <svg class="zone-page" viewBox="0 0 150 196" aria-hidden="true"><use href="#page"/></svg>
+                        <div class="drop-copy">
+                            <p class="upload-text">Revised</p>
+                            <p class="upload-hint" id="labelB">Drop the new version here</p>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" id="btnSelectB" aria-label="Choose the revised PDF">Choose PDF</button>
+                        <input type="file" id="inputB" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
                     </div>
                 </div>
 
-                <!-- Comparison Workspace (Initially Hidden) -->
-                <div id="compareWorkspace" style="display: none; border: 2px solid var(--dp-color-ink); padding: 20px; background: var(--dp-color-ground);">
-                    <!-- Top Control Bar -->
-                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 16px; margin-bottom: 16px; gap: 12px;">
-                        <!-- Page Navigator -->
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <button class="btn btn-secondary btn-sm" id="prevPageBtn">
-                                <span class="material-symbols-outlined">chevron_left</span>
-                            </button>
-                            <span style="font-size: 13px; font-weight: 700;">Page <span id="curPageNum">1</span> of <span id="totalPageNum">1</span></span>
-                            <button class="btn btn-secondary btn-sm" id="nextPageBtn">
-                                <span class="material-symbols-outlined">chevron_right</span>
-                            </button>
+                <div id="compareWorkspace" class="preview-area" style="display: none;">
+                    <div class="panel-head">
+                        <div class="pager">
+                            <button type="button" class="btn btn-secondary btn-sm" id="prevPageBtn" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+                            <span aria-live="polite">Page <span id="curPageNum">1</span> of <span id="totalPageNum">1</span></span>
+                            <button type="button" class="btn btn-secondary btn-sm" id="nextPageBtn" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
                         </div>
-
-                        <!-- Legend & Stats -->
-                        <div style="display: flex; align-items: center; gap: 16px; font-size: 12px; font-weight: 700;">
-                            <span style="display: flex; align-items: center; gap: 4px; color: #dc2626;">
-                                <span style="width: 10px; height: 10px; background: #dc2626; display: inline-block;"></span> Deleted / Missing
-                            </span>
-                            <span style="display: flex; align-items: center; gap: 4px; color: #16a34a;">
-                                <span style="width: 10px; height: 10px; background: #16a34a; display: inline-block;"></span> Added / New
-                            </span>
-                            <span id="diffSummaryBadge" style="background: var(--dp-color-ink); color: #fff; padding: 4px 8px;">
-                                0% Difference
-                            </span>
+                        <div class="legend">
+                            <span><i class="was"></i>Only in the original</span>
+                            <span><i class="now"></i>Only in the revised</span>
+                            <span id="diffSummaryBadge" class="tag" role="status">0% changed</span>
                         </div>
-
-                        <!-- Actions -->
-                        <div style="display: flex; gap: 8px;">
-                            <button class="btn btn-secondary btn-sm" id="downloadDiffImgBtn">
-                                <span class="material-symbols-outlined">download</span> Export Diff Map
-                            </button>
-                            <button class="btn btn-secondary btn-sm" id="resetFilesBtn">Reset</button>
+                        <div class="pill-row">
+                            <button type="button" class="btn btn-primary btn-sm" id="downloadDiffImgBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Save this comparison</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="resetFilesBtn">Compare other files</button>
                         </div>
                     </div>
-
-                    <!-- Canvases Viewport -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
-                        <!-- Original A -->
-                        <div style="border: 1px solid var(--dp-color-ink); padding: 8px; background: #fafafa; text-align: center;">
-                            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; display: block; margin-bottom: 6px; opacity: 0.8;">Document A (Original)</span>
-                            <div id="containerA" style="overflow: auto; max-height: 520px; display: flex; justify-content: center;"></div>
-                        </div>
-
-                        <!-- Diff Map -->
-                        <div style="border: 2px solid var(--dp-color-ink); padding: 8px; background: #ffffff; text-align: center;">
-                            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; display: block; margin-bottom: 6px; color: var(--dp-color-accent);">Visual Diff Highlight</span>
-                            <div id="containerDiff" style="overflow: auto; max-height: 520px; display: flex; justify-content: center;"></div>
-                        </div>
-
-                        <!-- Revised B -->
-                        <div style="border: 1px solid var(--dp-color-ink); padding: 8px; background: #fafafa; text-align: center;">
-                            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; display: block; margin-bottom: 6px; opacity: 0.8;">Document B (Revised)</span>
-                            <div id="containerB" style="overflow: auto; max-height: 520px; display: flex; justify-content: center;"></div>
-                        </div>
+                    <div class="compare-grid">
+                        <figure>
+                            <figcaption>Original</figcaption>
+                            <div id="containerA" class="viewer"></div>
+                        </figure>
+                        <figure>
+                            <figcaption>Differences</figcaption>
+                            <div id="containerDiff" class="viewer"></div>
+                        </figure>
+                        <figure>
+                            <figcaption>Revised</figcaption>
+                            <div id="containerB" class="viewer"></div>
+                        </figure>
                     </div>
                 </div>
             </div>
-        </div>
-    `;
+        `;
 
     // Elements
-    const backBtn = document.getElementById('backToHomeBtn');
     const dropzoneA = document.getElementById('dropzoneA');
     const dropzoneB = document.getElementById('dropzoneB');
     const inputA = document.getElementById('inputA');
@@ -135,10 +97,6 @@ function renderCompareTool() {
     const containerB = document.getElementById('containerB');
     const resetBtn = document.getElementById('resetFilesBtn');
     const downloadDiffImgBtn = document.getElementById('downloadDiffImgBtn');
-
-    backBtn.addEventListener('click', () => {
-        if (typeof Router !== 'undefined') Router.navigate('home');
-    });
 
     const btnSelectA = document.getElementById('btnSelectA');
     const btnSelectB = document.getElementById('btnSelectB');
@@ -165,11 +123,11 @@ function renderCompareTool() {
     });
 
     // Drag-drop A
-    dropzoneA.addEventListener('dragover', (e) => { e.preventDefault(); dropzoneA.style.background = '#e5e5e5'; });
-    dropzoneA.addEventListener('dragleave', () => { dropzoneA.style.background = 'var(--dp-color-surface)'; });
+    dropzoneA.addEventListener('dragover', (e) => { e.preventDefault(); dropzoneA.classList.add('dragover'); });
+    dropzoneA.addEventListener('dragleave', () => { dropzoneA.classList.remove('dragover'); });
     dropzoneA.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzoneA.style.background = 'var(--dp-color-surface)';
+        dropzoneA.classList.remove('dragover');
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             fileA = e.dataTransfer.files[0];
             labelA.textContent = fileA.name;
@@ -178,11 +136,11 @@ function renderCompareTool() {
     });
 
     // Drag-drop B
-    dropzoneB.addEventListener('dragover', (e) => { e.preventDefault(); dropzoneB.style.background = '#e5e5e5'; });
-    dropzoneB.addEventListener('dragleave', () => { dropzoneB.style.background = 'var(--dp-color-surface)'; });
+    dropzoneB.addEventListener('dragover', (e) => { e.preventDefault(); dropzoneB.classList.add('dragover'); });
+    dropzoneB.addEventListener('dragleave', () => { dropzoneB.classList.remove('dragover'); });
     dropzoneB.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzoneB.style.background = 'var(--dp-color-surface)';
+        dropzoneB.classList.remove('dragover');
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             fileB = e.dataTransfer.files[0];
             labelB.textContent = fileB.name;
@@ -194,8 +152,8 @@ function renderCompareTool() {
         fileA = null; fileB = null;
         pdfDocA = null; pdfDocB = null;
         inputA.value = ''; inputB.value = '';
-        labelA.textContent = 'Drop original PDF here';
-        labelB.textContent = 'Drop revised PDF here';
+        labelA.textContent = 'Drop the first version here';
+        labelB.textContent = 'Drop the new version here';
         dualContainer.style.display = 'grid';
         workspace.style.display = 'none';
         containerA.innerHTML = '';
@@ -207,7 +165,7 @@ function renderCompareTool() {
         if (fileA && fileB) {
             dualContainer.style.display = 'none';
             workspace.style.display = 'block';
-            diffSummaryBadge.textContent = 'Loading comparison...';
+            diffSummaryBadge.textContent = 'Comparing...';
 
             try {
                 pdfDocA = await CompareEngine.loadPdfDocument(fileA);
@@ -218,7 +176,7 @@ function renderCompareTool() {
                 await renderCurrentComparison();
             } catch (err) {
                 console.error('Diff error:', err);
-                alert('Error loading documents for comparison: ' + err.message);
+                showToast('error', 'Error opening the PDFs: ' + err.message);
             }
         }
     }
@@ -228,9 +186,9 @@ function renderCompareTool() {
         prevPageBtn.disabled = currentPage <= 1;
         nextPageBtn.disabled = currentPage >= maxPages;
 
-        containerA.innerHTML = '<span style="font-size: 13px; opacity: 0.6; padding: 40px;">Rendering...</span>';
-        containerDiff.innerHTML = '<span style="font-size: 13px; opacity: 0.6; padding: 40px;">Calculating pixel diff...</span>';
-        containerB.innerHTML = '<span style="font-size: 13px; opacity: 0.6; padding: 40px;">Rendering...</span>';
+        containerA.innerHTML = '<p class="viewer-note">Opening...</p>';
+        containerDiff.innerHTML = '<p class="viewer-note">Comparing...</p>';
+        containerB.innerHTML = '<p class="viewer-note">Opening...</p>';
 
         const canvasA = currentPage <= pdfDocA.numPages 
             ? await CompareEngine.renderPageToCanvas(pdfDocA, currentPage, 1.2)
@@ -248,7 +206,6 @@ function renderCompareTool() {
         [canvasA, result.diffCanvas, canvasB].forEach(c => {
             c.style.maxWidth = '100%';
             c.style.height = 'auto';
-            c.style.border = '1px solid #ccc';
         });
 
         containerA.innerHTML = '';
@@ -260,7 +217,7 @@ function renderCompareTool() {
         containerB.innerHTML = '';
         containerB.appendChild(canvasB);
 
-        diffSummaryBadge.textContent = `${result.diffPercentage}% Changed (${result.diffCount.toLocaleString()} pixels)`;
+        diffSummaryBadge.textContent = `${result.diffPercentage}% changed`;
 
         if (typeof window.incrementFileCount === 'function') {
             window.incrementFileCount();

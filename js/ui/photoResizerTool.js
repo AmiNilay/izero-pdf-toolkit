@@ -145,135 +145,102 @@ const PhotoResizerToolController = (function() {
         // ✅ REMOVED: <section class="page active"> wrapper
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>📐 Photo Resizer</h2>
-                    <p>Resize images to standard sizes for ID, Social Media, Ecommerce & more</p>
-                </div>
-
                 <div class="upload-area" id="resizerUploadArea">
-                    <input type="file" style="display: none;" id="resizerFileInput" accept="image/*">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop an image here or click to browse</div>
-                    <div class="upload-hint">Supports JPG, PNG, WebP, BMP, GIF</div>
+                    <input type="file" id="resizerFileInput" accept="image/*" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Opens JPG, PNG, WebP, BMP and GIF</p>
                 </div>
 
                 <div id="resizerFileInfo" class="file-info" style="display: none;">
                     <span id="resizerFileDetails"></span>
                 </div>
 
-                <div style="margin: 16px 0;">
-                    <label style="font-weight: 600; display: block; margin-bottom: 8px; color: var(--md-on-surface);">
-                        📂 Select Template Category
-                    </label>
-                    <div id="categoryButtons" style="display: flex; flex-wrap: wrap; gap: 8px;">
-                        ${Object.entries(TEMPLATES).map(function(entry) {
-                            var key = entry[0];
-                            var cat = entry[1];
-                            return '<button class="category-btn btn btn-secondary btn-sm" data-category="' + key + '">' + cat.icon + ' ' + cat.category + '</button>';
-                        }).join('')}
+                <div class="preview-comparison">
+                    <div>
+                        <h3>Original</h3>
+                        <div id="resizerOriginalPreview" class="preview-box"></div>
+                        <p id="resizerOriginalDimensions" class="preview-dimensions"></p>
                     </div>
-                </div>
-
-                <div id="templatesGrid" style="display: none; margin: 16px 0;">
-                    <label style="font-weight: 600; display: block; margin-bottom: 8px; color: var(--md-on-surface);">
-                        📋 Select Template
-                    </label>
-                    <div id="templateButtons" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
-                </div>
-
-                <div class="settings-group" style="margin-top: 16px;">
-                    <label style="font-weight: 600; width: 100%; margin-bottom: 8px; color: var(--md-on-surface);">
-                        ✏️ Custom Size
-                    </label>
-                    <div style="display: flex; flex-wrap: wrap; gap: 12px; width: 100%; align-items: center;">
-                        <label>
-                            Width (px):
-                            <input type="number" id="customWidth" value="800" min="1" max="10000" style="width:100px;">
-                        </label>
-                        <label>
-                            Height (px):
-                            <input type="number" id="customHeight" value="600" min="1" max="10000" style="width:100px;">
-                        </label>
-                        <label>
-                            <input type="checkbox" id="maintainAspectResizer" checked> Maintain Aspect Ratio
-                        </label>
-                        <button class="btn btn-primary btn-sm" id="applyCustomSizeBtn">Apply Custom</button>
+                    <div>
+                        <h3>Resized</h3>
+                        <div id="resizerResizedPreview" class="preview-box"></div>
+                        <p id="resizerResizedDimensions" class="preview-dimensions"></p>
+                        <p id="resizerFileSize" class="preview-dimensions"></p>
                     </div>
-                </div>
-
-                <div class="settings-group" id="resizerFitOptions" style="display: none;">
-                    <label>
-                        <span class="material-symbols-outlined">crop</span>
-                        Fit Photo to Template:
-                        <select id="resizerFit">
-                            <option value="cover">Fill the size (crops edges)</option>
-                            <option value="contain">Show whole photo (adds white borders)</option>
-                        </select>
-                    </label>
-                    <label id="resizerCropLabel">
-                        Keep:
-                        <span id="resizerCropStart">Top</span>
-                        <input type="range" id="resizerCropPosition" min="0" max="100" value="50" aria-label="Crop position">
-                        <span id="resizerCropEnd">Bottom</span>
-                    </label>
                 </div>
 
                 <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">image</span>
-                        Output Format:
+                    <div class="field" role="group" aria-labelledby="categoryLabel">
+                        <span class="settings-label" id="categoryLabel">What is it for?</span>
+                        <div id="categoryButtons" class="pill-row">
+                        ${Object.entries(TEMPLATES).map(function(entry) {
+                            return '<button type="button" class="category-btn btn btn-secondary btn-sm" data-category="' + entry[0] + '">' + entry[1].category + '</button>';
+                        }).join('')}
+                        </div>
+                    </div>
+                    <div id="templatesGrid" class="field" role="group" aria-labelledby="templatesLabel" style="display: none;">
+                        <span class="settings-label" id="templatesLabel">Size</span>
+                        <div id="templateButtons" class="template-list"></div>
+                    </div>
+                    <div id="templateInfo" class="estimate-box" style="display: none;">
+                        <span id="templateInfoText"></span>
+                    </div>
+                </div>
+
+                <div class="settings-group">
+                    <span class="settings-label">Or your own size</span>
+                    <div class="field-pair">
+                        <div class="field">
+                        <label for="customWidth">Width (px)</label>
+                        <input id="customWidth" type="number" value="800" min="1" max="10000">
+                    </div>
+                        <div class="field">
+                        <label for="customHeight">Height (px)</label>
+                        <input id="customHeight" type="number" value="600" min="1" max="10000">
+                    </div>
+                    </div>
+                    <label><input type="checkbox" id="maintainAspectResizer" checked> Keep aspect ratio</label>
+                    <button type="button" class="btn btn-secondary btn-sm" id="applyCustomSizeBtn">Use this size</button>
+                </div>
+
+                <div class="settings-group" id="resizerFitOptions" style="display: none;">
+                    <div class="field">
+                        <label for="resizerFit">Fit photo to size</label>
+                        <select id="resizerFit">
+                            <option value="cover">Fill the size (Crops the edges)</option>
+                            <option value="contain">Show the whole photo (Adds white borders)</option>
+                        </select>
+                    </div>
+                    <div class="field" id="resizerCropLabel">
+                        <label for="resizerCropPosition">Part to keep</label>
+                        <input type="range" id="resizerCropPosition" min="0" max="100" value="50">
+                        <div class="range-ends"><span id="resizerCropStart">Top</span><span id="resizerCropEnd">Bottom</span></div>
+                    </div>
+                </div>
+
+                <div class="settings-group">
+                    <div class="field">
+                        <label for="resizerFormat">Save as</label>
                         <select id="resizerFormat">
                             <option value="image/jpeg">JPEG</option>
                             <option value="image/png">PNG</option>
                             <option value="image/webp">WebP</option>
                         </select>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">high_quality</span>
-                        Quality:
+                    </div>
+                    <div class="field">
+                        <div class="field-top"><label for="resizerQuality">Quality</label><span id="resizerQualityLabel">92%</span></div>
                         <input type="range" id="resizerQuality" min="10" max="100" value="92">
-                        <span id="resizerQualityLabel">92%</span>
-                    </label>
-                    <label>
-                        <input type="checkbox" id="autoDownload">
-                        <span class="material-symbols-outlined">download</span> Auto-download after resize
-                    </label>
+                    </div>
+                    <label><input type="checkbox" id="autoDownload"> Download right after resizing</label>
                 </div>
 
-                <div class="result-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <button class="btn btn-primary" id="applyResizerBtn" disabled>
-                        <span class="material-symbols-outlined">aspect_ratio</span> Apply Resize
-                    </button>
-                    <button class="btn btn-success" id="downloadResizerBtn" disabled>
-                        <span class="material-symbols-outlined">download</span> Download Resized
-                    </button>
+                <div class="result-actions">
+                    <button type="button" class="btn btn-primary main-action" id="applyResizerBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">aspect_ratio</span> Resize photo</button>
+                    <button type="button" class="btn btn-success" id="downloadResizerBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Download photo</button>
                 </div>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
-                    <div>
-                        <h4 style="color: var(--md-on-surface);">Original</h4>
-                        <div id="resizerOriginalPreview" style="border:1px solid var(--md-outline-variant);border-radius:var(--md-shape-medium);padding:10px;min-height:200px;display:flex;align-items:center;justify-content:center;background:var(--md-surface);">
-                            <p style="color:var(--md-on-surface-variant);">No image loaded</p>
-                        </div>
-                        <p id="resizerOriginalDimensions" style="text-align:center;margin-top:5px;color:var(--md-on-surface-variant);"></p>
-                    </div>
-                    <div>
-                        <h4 style="color: var(--md-on-surface);">Resized (Preview)</h4>
-                        <div id="resizerResizedPreview" style="border:1px solid var(--md-outline-variant);border-radius:var(--md-shape-medium);padding:10px;min-height:200px;display:flex;align-items:center;justify-content:center;background:var(--md-surface);">
-                            <p style="color:var(--md-on-surface-variant);">Resize preview will appear here</p>
-                        </div>
-                        <p id="resizerResizedDimensions" style="text-align:center;margin-top:5px;color:var(--md-on-surface-variant);"></p>
-                        <p id="resizerFileSize" style="text-align:center;font-size:0.85rem;color:var(--md-on-surface-variant);"></p>
-                    </div>
-                </div>
-
-                <div id="templateInfo" style="display: none; margin-top: 12px; padding: 12px 16px; background: var(--md-primary-container); border-radius: var(--md-shape-medium); color: var(--md-on-primary-container);">
-                    <span id="templateInfoText"></span>
                 </div>
             </div>
         `;
@@ -424,9 +391,9 @@ const PhotoResizerToolController = (function() {
 
         templates.forEach(function(template) {
             var btn = document.createElement('button');
+            btn.type = 'button';
             btn.className = 'btn btn-secondary btn-sm';
-            btn.innerHTML = template.name + ' <span style="font-size:0.7rem;opacity:0.7;">' + formatTemplateSize(template) + '</span>';
-            btn.style.fontSize = '0.8rem';
+            btn.innerHTML = template.name + ' <span>' + formatTemplateSize(template) + '</span>';
             btn.title = template.desc;
             if (template === currentTemplate) btn.classList.add('active');
             
@@ -445,7 +412,7 @@ const PhotoResizerToolController = (function() {
             var infoText = document.getElementById('templateInfoText');
             if (infoDiv && infoText) {
                 infoDiv.style.display = 'block';
-                infoText.textContent = categoryInfo.icon + ' ' + categoryInfo.category + ' - ' + templates.length + ' templates available';
+                infoText.textContent = categoryInfo.category + ' - ' + templates.length + ' templates available';
             }
         }
     }
@@ -464,9 +431,7 @@ const PhotoResizerToolController = (function() {
         var infoText = document.getElementById('templateInfoText');
         if (infoDiv && infoText) {
             infoDiv.style.display = 'block';
-            infoText.textContent = '📐 ' + template.name + ' - ' + formatTemplateSize(template) + ' - ' + template.desc;
-            infoDiv.style.background = 'var(--md-tertiary-container)';
-            infoDiv.style.color = 'var(--md-on-tertiary-container)';
+            infoText.textContent = template.name + ' - ' + formatTemplateSize(template) + ' - ' + template.desc;
         }
 
         refreshPreview();
@@ -494,9 +459,7 @@ const PhotoResizerToolController = (function() {
         var infoText = document.getElementById('templateInfoText');
         if (infoDiv && infoText) {
             infoDiv.style.display = 'block';
-            infoText.textContent = '✏️ Custom Size - ' + width + '×' + height;
-            infoDiv.style.background = 'var(--md-secondary-container)';
-            infoDiv.style.color = 'var(--md-on-secondary-container)';
+            infoText.textContent = 'Custom Size - ' + width + '×' + height;
         }
 
         refreshPreview();
@@ -512,7 +475,7 @@ const PhotoResizerToolController = (function() {
             var details = document.getElementById('resizerFileDetails');
             if (infoDiv && details) {
                 infoDiv.style.display = 'block';
-                details.textContent = '📷 ' + file.name + ' (' + currentImage.width + ' × ' + currentImage.height + ')';
+                details.textContent = file.name + ' (' + currentImage.width + ' × ' + currentImage.height + ')';
             }
 
             document.getElementById('customWidth').value = currentImage.width;
@@ -694,7 +657,7 @@ const PhotoResizerToolController = (function() {
 
         var sizeText = 'Size: ' + formatKB(result.blob.size);
         if (result.overLimit) {
-            sizeText = '⚠️ ' + getLimitMessage(result);
+            sizeText = getLimitMessage(result);
         } else if (getMaxBytes(settings.template)) {
             sizeText += ' (limit ' + settings.template.size;
             if (result.quality < settings.quality) sizeText += ', quality lowered to ' + result.quality + '%';
@@ -714,7 +677,7 @@ const PhotoResizerToolController = (function() {
 
     function showPreviewImage(container, blob) {
         var img = FileHelpers.createPreviewImage(blob);
-        img.style.cssText = 'max-width:100%;max-height:400px;border-radius:var(--md-shape-small);';
+        img.style.cssText = 'max-width:100%;max-height:400px;';
         container.innerHTML = '';
         container.appendChild(img);
     }

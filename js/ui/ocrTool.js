@@ -11,100 +11,64 @@ const OcrToolController = (function() {
     let isPdf = false;
     let totalPdfPages = 1;
     let extractedText = '';
+    let visit = 0; // Goes up with each new file, so a slow read can't show its text for another one
 
     function render() {
         const container = document.getElementById('toolContent');
         if (!container) return;
+        currentFile = null;
+        extractedText = '';
+        visit++;
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🔍 Client-Side OCR</h2>
-                    <p>Extract searchable text from scanned PDFs, receipts, and images using in-browser WebAssembly</p>
-                </div>
-
                 <div class="upload-area" id="ocrUploadArea">
-                    <input type="file" style="display: none;" id="ocrFileInput" accept=".pdf,image/png,image/jpeg,image/webp,image/bmp">
-                    <div class="upload-icon material-symbols-outlined">document_scanner</div>
-                    <div class="upload-text">Drop a PDF or Image here or click to browse</div>
-                    <div class="upload-hint">100% Client-Side Text Extraction • Zero Cloud Uploads</div>
+                    <input type="file" id="ocrFileInput" accept=".pdf,image/png,image/jpeg,image/webp,image/bmp" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">A scanned PDF, a receipt or a photo of a page.</p>
                 </div>
 
-                <div id="ocrWorkspace" style="display: none;">
-                    <div class="file-info" id="ocrFileInfo">
-                        <span id="ocrFileName"></span>
+                <div id="ocrWorkspace" class="file-info" style="display: none;">
+                    <span id="ocrFileName"></span>
+                </div>
+
+                <div id="ocrResultSection" class="preview-area" style="display: none;">
+                    <div class="panel-head">
+                        <h3>Text found</h3>
+                        <span class="tag" id="ocrConfidenceBadge"></span>
                     </div>
-
-                    <!-- Settings & Options -->
-                    <div class="settings-group" style="flex-direction: column; align-items: stretch;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 12px; margin-bottom: 16px;">
-                            <strong style="text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px;">OCR Recognition Settings</strong>
-                            <span style="font-size: 11px; font-weight: 700; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); padding: 2px 8px; text-transform: uppercase;">Wasm Worker</span>
-                        </div>
-
-                        <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center;">
-                            <div>
-                                <label class="setting-label">Language Model:</label>
-                                <select id="ocrLanguage" class="setting-select" style="min-width: 180px;">
-                                    <option value="eng" selected>English (eng)</option>
-                                    <option value="spa">Spanish (spa)</option>
-                                    <option value="fra">French (fra)</option>
-                                    <option value="deu">German (deu)</option>
-                                    <option value="ita">Italian (ita)</option>
-                                    <option value="por">Portuguese (por)</option>
-                                </select>
-                            </div>
-
-                            <div id="ocrPageSelectGroup" style="display: none;">
-                                <label class="setting-label">Target Page:</label>
-                                <select id="ocrPageSelect" class="setting-select" style="min-width: 140px;"></select>
-                            </div>
-                        </div>
+                    <textarea id="ocrOutputText" rows="12" aria-label="Text found"></textarea>
+                    <p class="hint-text" id="ocrResultStats" role="status"></p>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-primary" id="btnCopyOcrText"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span> Copy text</button>
+                        <button type="button" class="btn btn-success" id="btnDownloadOcrTxt"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download as TXT</button>
                     </div>
+                </div>
 
-                    <div style="margin-top: 24px; display: flex; gap: 14px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-primary btn-lg" id="btnStartOcr">
-                            <span class="material-symbols-outlined">psychology</span> Extract Text from Document
-                        </button>
-                        <button type="button" class="btn btn-secondary btn-lg" id="btnOcrReset">
-                            <span class="material-symbols-outlined">refresh</span> Reset
-                        </button>
+                <div class="settings-group">
+                    <div class="field">
+                        <label for="ocrLanguage">Language of the text</label>
+                        <select id="ocrLanguage" data-plain>
+                            <option value="eng" selected>English</option>
+                            <option value="spa">Spanish</option>
+                            <option value="fra">French</option>
+                            <option value="deu">German</option>
+                            <option value="ita">Italian</option>
+                            <option value="por">Portuguese</option>
+                        </select>
                     </div>
-
-                    <!-- Progress Indicator -->
-                    <div class="progress-container" id="ocrProgress">
-                        <div class="progress-bar" id="ocrProgressBar"></div>
-                        <div class="progress-text" id="ocrProgressText">Initializing OCR WebAssembly engine...</div>
+                    <div id="ocrPageSelectGroup" class="field" style="display: none;">
+                        <label for="ocrPageSelect">Page to read</label>
+                        <select id="ocrPageSelect" data-plain></select>
                     </div>
+                    <p class="hint-text">The first time, the text reader and its language file are downloaded. Your document stays on your device.</p>
+                </div>
 
-                    <!-- Extracted Text Result -->
-                    <div id="ocrResultSection" class="result-section" style="display: none;">
-                        <div class="result-card success" style="margin-bottom: 16px;">
-                            <span class="material-symbols-outlined">check_circle</span>
-                            <div style="flex: 1;">
-                                <strong>Text Recognition Complete</strong>
-                                <p id="ocrResultStats">Extracted 0 words.</p>
-                            </div>
-                        </div>
+                <button type="button" class="btn btn-primary" id="btnStartOcr" disabled><span class="material-symbols-outlined" aria-hidden="true">document_scanner</span> Read text</button>
+                <button type="button" class="btn btn-secondary" id="btnOcrReset"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Start over</button>
 
-                        <div class="settings-group" style="flex-direction: column; align-items: stretch; padding: 20px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                                <strong style="text-transform: uppercase; font-size: 13px; letter-spacing: 0.05em;">Recognized Text</strong>
-                                <span id="ocrConfidenceBadge" style="font-size: 11px; font-weight: 700; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); padding: 2px 8px;">Confidence: 0%</span>
-                            </div>
-
-                            <textarea id="ocrOutputText" rows="12" style="width: 100%; border: 2px solid var(--dp-color-ink); padding: 14px; font-family: monospace; font-size: 14px; line-height: 1.6; background: var(--dp-color-ground); color: var(--dp-color-ink); resize: vertical;"></textarea>
-                        </div>
-
-                        <div class="result-actions" style="margin-top: 16px;">
-                            <button type="button" class="btn btn-primary btn-lg" id="btnCopyOcrText">
-                                <span class="material-symbols-outlined">content_copy</span> Copy Text
-                            </button>
-                            <button type="button" class="btn btn-secondary btn-lg" id="btnDownloadOcrTxt">
-                                <span class="material-symbols-outlined">download</span> Download .TXT File
-                            </button>
-                        </div>
-                    </div>
+                <div class="progress-container" id="ocrProgress" role="status">
+                    <div class="progress-bar" id="ocrProgressBar"></div>
+                    <div class="progress-text"><span id="ocrProgressText">Starting the text reader...</span></div>
                 </div>
             </div>
         `;
@@ -120,14 +84,14 @@ const OcrToolController = (function() {
             uploadArea.addEventListener('click', () => fileInput.click());
             uploadArea.addEventListener('dragover', (e) => {
                 e.preventDefault();
-                uploadArea.style.borderStyle = 'solid';
+                uploadArea.classList.add('dragover');
             });
             uploadArea.addEventListener('dragleave', () => {
-                uploadArea.style.borderStyle = 'dashed';
+                uploadArea.classList.remove('dragover');
             });
             uploadArea.addEventListener('drop', (e) => {
                 e.preventDefault();
-                uploadArea.style.borderStyle = 'dashed';
+                uploadArea.classList.remove('dragover');
                 if (e.dataTransfer.files && e.dataTransfer.files[0]) {
                     loadFile(e.dataTransfer.files[0]);
                 }
@@ -155,15 +119,17 @@ const OcrToolController = (function() {
     async function loadFile(file) {
         if (!file) return;
         currentFile = file;
+        extractedText = '';
+        visit++;
+        document.getElementById('ocrResultSection').style.display = 'none';
+        document.getElementById('btnStartOcr').disabled = false;
 
-        const uploadArea = document.getElementById('ocrUploadArea');
         const workspace = document.getElementById('ocrWorkspace');
         const fileNameEl = document.getElementById('ocrFileName');
 
-        if (uploadArea) uploadArea.style.display = 'none';
-        if (workspace) workspace.style.display = 'block';
+        if (workspace) workspace.style.display = 'flex';
         if (fileNameEl) {
-            fileNameEl.textContent = 'Document: ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+            fileNameEl.textContent = file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
         }
 
         isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
@@ -177,7 +143,7 @@ const OcrToolController = (function() {
                 totalPdfPages = pdf.numPages;
 
                 if (pageGroup && pageSelect) {
-                    pageGroup.style.display = 'block';
+                    pageGroup.style.display = 'grid';
                     pageSelect.innerHTML = '';
                     for (let i = 1; i <= totalPdfPages; i++) {
                         const opt = document.createElement('option');
@@ -197,6 +163,7 @@ const OcrToolController = (function() {
     async function executeOcr() {
         if (!currentFile) return;
 
+        const thisVisit = visit;
         const progress = document.getElementById('ocrProgress');
         const progressBar = document.getElementById('ocrProgressBar');
         const progressText = document.getElementById('ocrProgressText');
@@ -207,12 +174,12 @@ const OcrToolController = (function() {
         if (btnStart) btnStart.disabled = true;
 
         function updateProgress(m) {
-            if (!m) return;
+            if (!m || thisVisit !== visit) return;
             const pct = Math.round((m.progress || 0) * 100);
             if (progressBar) progressBar.style.width = Math.max(15, pct) + '%';
             if (progressText) {
                 const statusMsg = m.status ? m.status.replace(/_/g, ' ') : 'processing';
-                progressText.textContent = statusMsg.toUpperCase() + ' (' + pct + '%)';
+                progressText.textContent = statusMsg.charAt(0).toUpperCase() + statusMsg.slice(1) + ' (' + pct + '%)';
             }
         }
 
@@ -227,6 +194,7 @@ const OcrToolController = (function() {
                 result = await OcrEngine.recognizeImage(currentFile, lang, updateProgress);
             }
 
+            if (thisVisit !== visit) return;
             if (progressBar) progressBar.style.width = '100%';
             extractedText = result.text.trim();
 
@@ -237,6 +205,7 @@ const OcrToolController = (function() {
 
         } catch (err) {
             console.error('OCR failed:', err);
+            if (thisVisit !== visit) return;
             if (typeof showToast === 'function') showToast('error', 'OCR error: ' + err.message);
         } finally {
             if (btnStart) btnStart.disabled = false;
@@ -253,7 +222,7 @@ const OcrToolController = (function() {
         const confBadge = document.getElementById('ocrConfidenceBadge');
 
         if (output) output.value = text;
-        if (confBadge) confBadge.textContent = 'Confidence: ' + confidence + '%';
+        if (confBadge) confBadge.textContent = confidence + '% confidence';
         if (statsEl) {
             const wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
             const charCount = text.length;

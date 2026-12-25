@@ -161,7 +161,7 @@ const ToolShell = (function() {
         const inputs = Array.from(host().querySelectorAll('.upload-area, .upload-dropzone'))
             .filter(isShown)
             .map(function(zone) { return zone.querySelector('input[type="file"]'); })
-            .filter(function(input) { return input && !input.webkitdirectory; });
+            .filter(function(input) { return !!input; });
         if (!inputs.length) return false;
 
         const good = files.filter(function(f) { return accepts(inputs[0], f); });
@@ -322,6 +322,17 @@ const ToolShell = (function() {
         e.preventDefault();
         open(Array.from(e.dataTransfer.files));
     });
+
+    // "Start over" in some tools renders them again
+    if (host()) {
+        new MutationObserver(function() {
+            const root = host().querySelector('.tool-page, .tool-workspace');
+            if (!root || root.querySelector('.ttl')) return;
+            mount(Router.getCurrentRoute());
+            const title = host().querySelector('h1');
+            if (title) title.focus({ preventScroll: true });
+        }).observe(host(), { childList: true });
+    }
 
     return {
         mount: mount,

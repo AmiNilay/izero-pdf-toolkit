@@ -20,24 +20,18 @@ const ImageToPdfController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🖼️ Images → PDF</h2>
-                    <p>Convert multiple images into a single PDF document</p>
-                </div>
-
                 <div class="upload-area" id="imageUploadArea">
-                    <input type="file" style="display: none;" id="imageFileInput" accept="image/*" multiple>
-                    <div class="upload-icon material-symbols-outlined">image</div>
-                    <div class="upload-text">Drop your images here or click to browse</div>
-                    <div class="upload-hint">Supports JPG, PNG, WebP, BMP, GIF</div>
+                    <input type="file" id="imageFileInput" accept="image/*" multiple aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">JPG, PNG, WebP, BMP or GIF. Each image becomes one page.</p>
                 </div>
 
                 <div id="imageList" class="file-list"></div>
 
+                <div class="preview-area" id="imagesPreview"></div>
+
                 <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">description</span>
-                        Page Size:
+                    <div class="field">
+                        <label for="pageSizeSelect">Page size</label>
                         <select id="pageSizeSelect">
                             <option value="a4" selected>A4</option>
                             <option value="letter">Letter</option>
@@ -45,57 +39,45 @@ const ImageToPdfController = (function() {
                             <option value="a3">A3</option>
                             <option value="a5">A5</option>
                         </select>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">crop_rotate</span>
-                        Orientation:
+                    </div>
+                    <div class="field">
+                        <label for="orientationSelect">Orientation</label>
                         <select id="orientationSelect">
                             <option value="portrait" selected>Portrait</option>
                             <option value="landscape">Landscape</option>
                         </select>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">fit_screen</span>
-                        Image Fit:
+                    </div>
+                    <div class="field">
+                        <label for="fitSelect">Image fit</label>
                         <select id="fitSelect">
-                            <option value="contain" selected>Contain</option>
-                            <option value="cover">Cover</option>
-                            <option value="fill">Fill</option>
+                            <option value="contain" selected>Contain (Shows the whole image)</option>
+                            <option value="cover">Cover (Fills the page, edges may be cut)</option>
+                            <option value="fill">Fill (Stretches the image to the page)</option>
                         </select>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">high_quality</span>
-                        Quality:
+                    </div>
+                    <div class="field">
+                        <div class="field-top"><label for="pdfQualityRange">Quality</label><span id="pdfQualityLabel">92%</span></div>
                         <input type="range" id="pdfQualityRange" min="1" max="100" value="92">
-                        <span id="pdfQualityLabel">92%</span>
-                    </label>
+                    </div>
                 </div>
 
-                <button class="btn btn-primary" id="createPdfBtn" disabled>
-                    <span class="material-symbols-outlined">picture_as_pdf</span> Create PDF
-                </button>
+                <button type="button" class="btn btn-primary" id="createPdfBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span> Create PDF</button>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
-                <div class="preview-area" id="imagesPreview">
-                    <p class="preview-placeholder">Upload images to see preview</p>
-                </div>
-
                 <div id="pdfDownloadSection" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>PDF Created!</strong>
+                            <strong>Your PDF is ready</strong>
                             <p id="pdfSizeInfo"></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="downloadPdfBtn">
-                            <span class="material-symbols-outlined">download</span> Download PDF
-                        </button>
+                        <button type="button" class="btn btn-success" id="downloadPdfBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download PDF</button>
                     </div>
                 </div>
             </div>
@@ -187,7 +169,7 @@ const ImageToPdfController = (function() {
         updatePreview();
         updateCreateButton();
 
-        showToast('success', 'Added ' + validImages.length + ' images');
+        showToast('success', 'Added ' + validImages.length + (validImages.length === 1 ? ' image' : ' images'));
     }
 
     function updateImageList() {
@@ -210,7 +192,7 @@ const ImageToPdfController = (function() {
                     <span class="material-symbols-outlined">image</span>
                     <span class="file-name">${FileHelpers.escapeHtml(img.name)}</span>
                     <span class="file-size">${FileHelpers.formatFileSize(img.size)}</span>
-                    <button class="remove-file-btn" data-index="${i}">
+                    <button type="button" class="remove-file-btn" data-index="${i}" aria-label="Remove ${FileHelpers.escapeHtml(img.name)}">
                         <span class="material-symbols-outlined">close</span>
                     </button>
                 </div>
@@ -237,7 +219,7 @@ const ImageToPdfController = (function() {
         if (!preview) return;
 
         if (uploadedImages.length === 0) {
-            preview.innerHTML = '<p class="preview-placeholder">Upload images to see preview</p>';
+            preview.innerHTML = '';
             return;
         }
 
@@ -316,10 +298,10 @@ const ImageToPdfController = (function() {
             var pdfBytes = pdf.output('arraybuffer');
             var sizeInfo = document.getElementById('pdfSizeInfo');
             if (sizeInfo) {
-                sizeInfo.textContent = 'PDF Size: ' + FileHelpers.formatFileSize(pdfBytes.byteLength);
+                sizeInfo.textContent = 'Size: ' + FileHelpers.formatFileSize(pdfBytes.byteLength);
             }
 
-            showToast('success', 'PDF created with ' + images.length + ' pages');
+            showToast('success', 'PDF created with ' + images.length + (images.length === 1 ? ' page' : ' pages'));
 
         } catch (error) {
             if (!visit.isConnected) return;

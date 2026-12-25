@@ -15,85 +15,61 @@ const ResizeToolController = (function() {
         // ✅ REMOVED: <section class="page active"> wrapper
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>📐 Resize Image</h2>
-                    <p>Change the dimensions of your image</p>
-                </div>
-
                 <div class="upload-area" id="resizeUploadArea">
-                    <input type="file" style="display: none;" id="resizeFileInput" accept="image/*">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop an image here or click to browse</div>
-                    <div class="upload-hint">Resize images precisely</div>
+                    <input type="file" id="resizeFileInput" accept="image/*" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Opens JPG, PNG, WebP, BMP and GIF</p>
                 </div>
 
                 <div id="originalInfo" class="file-info" style="display: none;">
                     <span id="originalSizeInfo"></span>
                 </div>
 
-                <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">width</span>
-                        Width (px):
-                        <input type="number" id="resizeWidth" value="800" min="1" max="10000">
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">height</span>
-                        Height (px):
-                        <input type="number" id="resizeHeight" value="600" min="1" max="10000">
-                    </label>
-                    <label>
-                        <input type="checkbox" id="maintainAspect" checked>
-                        <span class="material-symbols-outlined">lock</span> Maintain Aspect Ratio
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">tune</span>
-                        Method:
-                        <select id="resizeMethod">
-                            <option value="smooth">Smooth (Best for photos)</option>
-                            <option value="nearest">Nearest (Sharp pixels)</option>
-                        </select>
-                    </label>
-                </div>
-
-                <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">percent</span>
-                        Resize by Percentage:
-                        <input type="range" id="resizePercent" min="10" max="200" value="100" style="width:200px;">
-                        <span id="percentLabel">100%</span>
-                    </label>
-                </div>
-
-                <div class="result-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <button class="btn btn-primary" id="applyResizeBtn" disabled>
-                        <span class="material-symbols-outlined">aspect_ratio</span> Apply Resize
-                    </button>
-                    <button class="btn btn-success" id="downloadResizeBtn" disabled>
-                        <span class="material-symbols-outlined">download</span> Download Resized
-                    </button>
-                </div>
-
-                <div class="progress-container">
-                    <div class="progress-bar"></div>
-                    <div class="progress-text"></div>
-                </div>
-
                 <div class="preview-comparison">
                     <div>
-                        <h4>Original</h4>
-                        <div id="originalPreview" class="preview-box">
-                            <p>No image loaded</p>
-                        </div>
+                        <h3>Original</h3>
+                        <div id="originalPreview" class="preview-box"></div>
                         <p id="originalDimensions" class="preview-dimensions"></p>
                     </div>
                     <div>
-                        <h4>Resized (Preview)</h4>
-                        <div id="resizedPreview" class="preview-box">
-                            <p>Resize preview will appear here</p>
-                        </div>
+                        <h3>Resized</h3>
+                        <div id="resizedPreview" class="preview-box"></div>
                         <p id="resizedDimensions" class="preview-dimensions"></p>
                     </div>
+                </div>
+
+                <div class="settings-group">
+                    <div class="field-pair">
+                        <div class="field">
+                        <label for="resizeWidth">Width (px)</label>
+                        <input id="resizeWidth" type="number" value="800" min="1" max="10000">
+                    </div>
+                        <div class="field">
+                        <label for="resizeHeight">Height (px)</label>
+                        <input id="resizeHeight" type="number" value="600" min="1" max="10000">
+                    </div>
+                    </div>
+                    <label><input type="checkbox" id="maintainAspect" checked> Keep aspect ratio</label>
+                    <div class="field">
+                        <div class="field-top"><label for="resizePercent">Scale</label><span id="percentLabel">100%</span></div>
+                        <input type="range" id="resizePercent" min="10" max="200" value="100">
+                    </div>
+                    <div class="field">
+                        <label for="resizeMethod">Method</label>
+                        <select id="resizeMethod">
+                            <option value="smooth">Smooth (Best for photos)</option>
+                            <option value="nearest">Nearest (Keeps pixels sharp)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="result-actions">
+                    <button type="button" class="btn btn-primary main-action" id="applyResizeBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">aspect_ratio</span> Resize image</button>
+                    <button type="button" class="btn btn-success" id="downloadResizeBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Download image</button>
+                </div>
+
+                <div class="progress-container" role="status">
+                    <div class="progress-bar"></div>
+                    <div class="progress-text"></div>
                 </div>
             </div>
         `;
@@ -206,7 +182,7 @@ const ResizeToolController = (function() {
             var infoSpan = document.getElementById('originalSizeInfo');
             if (infoDiv && infoSpan) {
                 infoDiv.style.display = 'block';
-                infoSpan.textContent = '📷 ' + file.name + ' (' + currentImage.width + ' × ' + currentImage.height + ')';
+                infoSpan.textContent = file.name + ' (' + currentImage.width + ' × ' + currentImage.height + ')';
             }
 
             document.getElementById('resizeWidth').value = currentImage.width;
@@ -263,7 +239,7 @@ const ResizeToolController = (function() {
         var preview = document.getElementById('resizedPreview');
         if (preview) {
             var canvas = drawResized(width, height);
-            preview.innerHTML = '<img src="' + canvas.toDataURL('image/png') + '" style="max-width:100%;max-height:300px;border-radius:var(--md-shape-small);">';
+            preview.innerHTML = '<img src="' + canvas.toDataURL('image/png') + '">';
         }
     }
 
@@ -286,7 +262,7 @@ const ResizeToolController = (function() {
             
             var preview = document.getElementById('resizedPreview');
             if (preview) {
-                preview.innerHTML = '<img src="' + resizedCanvas.toDataURL('image/png') + '" style="max-width:100%;max-height:300px;border-radius:var(--md-shape-small);">';
+                preview.innerHTML = '<img src="' + resizedCanvas.toDataURL('image/png') + '">';
             }
 
             resized = true;

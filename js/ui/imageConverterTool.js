@@ -21,86 +21,64 @@ const ImageConverterToolController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🔄 Convert Images</h2>
-                    <p>Convert images between formats (JPG, PNG, WebP, BMP and ICO)</p>
-                </div>
-
                 <div class="upload-area" id="converterUploadArea">
-                    <input type="file" style="display: none;" id="converterFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/svg+xml,image/avif,image/x-icon,.ico" multiple>
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop your images here or click to browse</div>
-                    <div class="upload-hint">Opens JPG, PNG, WebP, GIF (first frame), BMP, SVG, AVIF and ICO</div>
+                    <input type="file" id="converterFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/svg+xml,image/avif,image/x-icon,.ico" multiple aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Opens JPG, PNG, WebP, GIF (first frame), BMP, SVG, AVIF and ICO</p>
                 </div>
 
                 <div id="converterFileList" class="file-list" style="display: none;"></div>
 
+                <div id="converterPreview" class="preview-area" style="display: none;"></div>
+
                 <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">image</span>
-                        Convert to:
+                    <div class="field">
+                        <label for="targetFormat">Convert to</label>
                         <select id="targetFormat">
-                            <option value="jpg">JPG (JPEG)</option>
+                            <option value="jpg">JPG</option>
                             <option value="png">PNG</option>
                             <option value="webp">WebP</option>
                             <option value="bmp">BMP</option>
                             <option value="ico">ICO</option>
                         </select>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">high_quality</span>
-                        Quality:
+                    </div>
+                    <p class="hint-text" id="converterFormatHint"></p>
+                    <div class="field">
+                        <div class="field-top"><label for="converterQuality">Quality (JPG and WebP)</label><span id="converterQualityLabel">92%</span></div>
                         <input type="range" id="converterQuality" min="10" max="100" value="92">
-                        <span id="converterQualityLabel">92%</span>
-                        <span class="hint-text">(JPG and WebP only)</span>
-                    </label>
+                    </div>
+                    <div class="field-pair">
+                        <div class="field">
+                        <label for="converterMaxWidth">Max width</label>
+                        <input id="converterMaxWidth" type="number" value="0" min="0" max="10000">
+                    </div>
+                        <div class="field">
+                        <label for="converterMaxHeight">Max height</label>
+                        <input id="converterMaxHeight" type="number" value="0" min="0" max="10000">
+                    </div>
+                    </div>
+                    <p class="hint-text">In pixels. 0 keeps the original size.</p>
                 </div>
 
-                <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">fit_screen</span>
-                        Max Width:
-                        <input type="number" id="converterMaxWidth" value="0" min="0" max="10000" style="width:80px;">
-                        <span class="hint-text">(0 = keep original)</span>
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">fit_screen</span>
-                        Max Height:
-                        <input type="number" id="converterMaxHeight" value="0" min="0" max="10000" style="width:80px;">
-                        <span class="hint-text">(0 = keep original)</span>
-                    </label>
-                </div>
+                <button type="button" class="btn btn-primary" id="converterConvertBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span> Convert images</button>
 
-                <p class="hint-text" id="converterFormatHint"></p>
-
-                <button class="btn btn-primary" id="converterConvertBtn" disabled>
-                    <span class="material-symbols-outlined">swap_horiz</span> Convert Images
-                </button>
-
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
                 <div id="converterResult" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>Conversion Complete!</strong>
+                            <strong>Your images are ready</strong>
                             <p id="converterInfo"></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="converterDownloadAll">
-                            <span class="material-symbols-outlined">download</span> Download All
-                        </button>
-                        <button class="btn btn-secondary" id="converterDownloadZip">
-                            <span class="material-symbols-outlined">folder_zip</span> Download as ZIP
-                        </button>
+                        <button type="button" class="btn btn-success" id="converterDownloadAll"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download all</button>
+                        <button type="button" class="btn btn-secondary" id="converterDownloadZip"><span class="material-symbols-outlined" aria-hidden="true">folder_zip</span> Download as ZIP</button>
                     </div>
                 </div>
-
-                <div id="converterPreview" class="preview-area" style="display: none;"></div>
             </div>
         `;
 
@@ -248,7 +226,7 @@ const ImageConverterToolController = (function() {
                     <span class="file-name">${FileHelpers.escapeHtml(file.name)}</span>
                     <span class="file-size">${FileHelpers.formatFileSize(file.size)}</span>
                     <span class="file-format">${formatLabel}</span>
-                    <button class="remove-file-btn" data-index="${i}">
+                    <button type="button" class="remove-file-btn" data-index="${i}" aria-label="Remove ${FileHelpers.escapeHtml(file.name)}">
                         <span class="material-symbols-outlined">close</span>
                     </button>
                 </div>

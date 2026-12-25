@@ -4,8 +4,8 @@
   "description": "100% Offline PDF & Image Manipulation Toolkit. Completely private, no data leaves your device.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#F6F9FF",
+  "theme_color": "#0B55F5",
   "orientation": "portrait-primary",
   "categories": ["productivity", "utilities"],
   "icons": [

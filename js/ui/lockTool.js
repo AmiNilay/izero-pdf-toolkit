@@ -16,82 +16,59 @@ const LockToolController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🔒 Lock PDF</h2>
-                    <p>Password protect your PDF documents</p>
-                </div>
-
                 <div class="upload-area" id="lockUploadArea">
-                    <input type="file" style="display: none;" id="lockFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop a PDF here or click to browse</div>
-                    <div class="upload-hint">Password protect your PDF</div>
+                    <input type="file" id="lockFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">The password is added on your device and is never sent anywhere.</p>
                 </div>
 
                 <div id="lockFileInfo" class="file-info" style="display: none;">
                     <span id="lockFileDetails"></span>
                 </div>
 
-                <div id="previewContainer" class="preview-container" style="display: none;">
-                    <h4>Document Preview</h4>
+                <div id="previewContainer" style="display: none;">
+                    <h3>First pages</h3>
                     <div id="pageGrid" class="lock-page-grid"></div>
                 </div>
 
-                <div class="settings-group" style="flex-direction: column; align-items: stretch; margin-top: 20px;">
-                    <label>
-                        <span class="material-symbols-outlined">lock</span>
-                        Password:
-                        <input type="password" id="passwordInput" class="text-input" placeholder="Enter password (min 4 chars)">
-                    </label>
-                    <label>
-                        <span class="material-symbols-outlined">lock</span>
-                        Confirm Password:
-                        <input type="password" id="confirmPasswordInput" class="text-input" placeholder="Confirm password">
-                    </label>
-                    <div style="margin-top: 8px;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" id="showPassword">
-                            <span class="material-symbols-outlined" style="font-size: 18px;">visibility</span> Show password
-                        </label>
-                    </div>
-                </div>
-
                 <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">security</span>
-                        Encryption Level:
-                        <select id="encryptionLevel" class="setting-select">
+                    <div class="field">
+                        <label for="passwordInput">Password</label>
+                        <input id="passwordInput" type="password" placeholder="At least 4 characters" autocomplete="new-password">
+                    </div>
+                    <div class="field">
+                        <label for="confirmPasswordInput">Repeat password</label>
+                        <input id="confirmPasswordInput" type="password" autocomplete="new-password">
+                    </div>
+                    <label><input type="checkbox" id="showPassword"> Show password</label>
+                    <div class="field">
+                        <label for="encryptionLevel">Encryption</label>
+                        <select id="encryptionLevel">
                             <option value="128">128-bit AES (Faster)</option>
                             <option value="256" selected>256-bit AES (Stronger)</option>
                         </select>
-                    </label>
+                    </div>
+                    <p class="hint-text">Keep the password safe. If you forget it, nobody can recover it for you.</p>
                 </div>
 
-                <button class="btn btn-primary btn-lg" id="lockPdfBtn" disabled>
-                    <span class="material-symbols-outlined">lock</span> Lock PDF
-                </button>
+                <button type="button" class="btn btn-primary" id="lockPdfBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">lock</span> Lock PDF</button>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
                 <div id="lockResult" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>PDF Locked Successfully!</strong>
-                            <p>Password: <strong id="displayPassword" style="text-transform: none;"></strong></p>
+                            <strong>Your PDF is locked</strong>
+                            <p>Password: <b id="displayPassword"></b></p>
                             <p>Encryption: <span id="displayEncryption"></span></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="downloadLockedBtn">
-                            <span class="material-symbols-outlined">download</span> Download Locked PDF
-                        </button>
-                        <button class="btn btn-secondary" id="lockAgainBtn">
-                            <span class="material-symbols-outlined">refresh</span> Lock Another PDF
-                        </button>
+                        <button type="button" class="btn btn-success" id="downloadLockedBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download locked PDF</button>
+                        <button type="button" class="btn btn-secondary" id="lockAgainBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Lock another PDF</button>
                     </div>
                 </div>
             </div>
@@ -175,7 +152,7 @@ const LockToolController = (function() {
             var details = document.getElementById('lockFileDetails');
             if (infoDiv && details) {
                 infoDiv.style.display = 'block';
-                details.textContent = '📄 ' + file.name + ' (' + totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
+                details.textContent = file.name + ' (' + totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
             document.getElementById('lockPdfBtn').disabled = false;

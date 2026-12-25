@@ -13,53 +13,35 @@ const RotateImageToolController = (function() {
     function render() {
         const container = document.getElementById('toolContent');
         if (!container) return;
+        currentImage = null;
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🔄 Rotate Image</h2>
-                    <p>Rotate and flip images in any direction</p>
-                </div>
-
                 <div class="upload-area" id="rotateImgUploadArea">
-                    <input type="file" style="display: none;" id="rotateImgFileInput" accept="image/*">
-                    <div class="upload-icon material-symbols-outlined">image</div>
-                    <div class="upload-text">Drop an image here or click to browse</div>
-                    <div class="upload-hint">Supports JPG, PNG, WebP</div>
+                    <input type="file" id="rotateImgFileInput" accept="image/*" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Opens JPG, PNG, WebP, BMP and GIF</p>
                 </div>
 
                 <div id="rotateImgInfo" class="file-info" style="display: none;">
                     <span id="rotateImgFileDetails"></span>
                 </div>
 
-                <div class="canvas-container" id="rotateImgCanvasContainer" style="display: none; margin: 24px 0; text-align: center; background: var(--md-surface-variant); padding: 20px; border-radius: 12px;">
-                    <canvas id="rotateImgCanvas" style="max-width: 100%; max-height: 60vh; border: 1px solid var(--md-outline-variant); border-radius: 8px; background: white;"></canvas>
+                <div class="canvas-container checker" id="rotateImgCanvasContainer" style="display: none;">
+                    <canvas id="rotateImgCanvas"></canvas>
                 </div>
 
-                <div class="settings-group" id="rotateImgControls" style="display: none;">
-                    <div class="result-actions" style="justify-content: center; gap: 12px; flex-wrap: wrap;">
-                        <button class="btn btn-secondary" id="rotateLeftBtn">
-                            <span class="material-symbols-outlined">rotate_left</span> Rotate Left
-                        </button>
-                        <button class="btn btn-secondary" id="rotateRightBtn">
-                            <span class="material-symbols-outlined">rotate_right</span> Rotate Right
-                        </button>
-                        <button class="btn btn-secondary" id="flipHBtn">
-                            <span class="material-symbols-outlined">flip</span> Flip Horizontal
-                        </button>
-                        <button class="btn btn-secondary" id="flipVBtn">
-                            <span class="material-symbols-outlined">flip</span> Flip Vertical
-                        </button>
-                        <button class="btn btn-secondary" id="resetRotateBtn">
-                            <span class="material-symbols-outlined">refresh</span> Reset
-                        </button>
+                <div class="settings-group" id="rotateImgControls">
+                    <div class="editor-buttons">
+                        <button type="button" class="btn btn-secondary btn-sm" id="rotateLeftBtn"><span class="material-symbols-outlined" aria-hidden="true">rotate_left</span> Turn left</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="rotateRightBtn"><span class="material-symbols-outlined" aria-hidden="true">rotate_right</span> Turn right</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="flipHBtn"><span class="material-symbols-outlined" aria-hidden="true">flip</span> Flip sideways</button>
+                        <button type="button" class="btn btn-secondary btn-sm flip-v" id="flipVBtn"><span class="material-symbols-outlined" aria-hidden="true">flip</span> Flip over</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="resetRotateBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Start over</button>
                     </div>
                 </div>
 
-                <div class="result-actions" id="rotateImgActions" style="display: none; margin-top: 20px; justify-content: center;">
-                    <button class="btn btn-success btn-lg" id="downloadRotateImgBtn">
-                        <span class="material-symbols-outlined">download</span> Download Rotated Image
-                    </button>
+                <div class="result-actions" id="rotateImgActions">
+                    <button type="button" class="btn btn-primary main-action" id="downloadRotateImgBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Download image</button>
                 </div>
             </div>
         `;
@@ -124,7 +106,7 @@ const RotateImageToolController = (function() {
             flipH = 1;
             flipV = 1;
             draw();
-            showToast('info', 'Rotation reset');
+            if (currentImage) showToast('info', 'Rotation reset');
         });
 
         document.getElementById('downloadRotateImgBtn').addEventListener('click', download);
@@ -158,19 +140,15 @@ const RotateImageToolController = (function() {
                 
                 // Show UI elements
                 document.getElementById('rotateImgCanvasContainer').style.display = 'block';
-                document.getElementById('rotateImgControls').style.display = 'block';
-                document.getElementById('rotateImgActions').style.display = 'flex';
+                document.getElementById('downloadRotateImgBtn').disabled = false;
                 
                 // Show file info
                 const infoDiv = document.getElementById('rotateImgInfo');
                 const details = document.getElementById('rotateImgFileDetails');
                 if (infoDiv && details) {
                     infoDiv.style.display = 'block';
-                    details.textContent = '🖼️ ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+                    details.textContent = file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
                 }
-                
-                // Hide upload area
-                document.getElementById('rotateImgUploadArea').style.display = 'none';
                 
                 draw();
                 showToast('success', 'Image loaded successfully');
