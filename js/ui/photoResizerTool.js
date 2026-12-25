@@ -6,10 +6,16 @@ const PhotoResizerToolController = (function() {
     'use strict';
 
     let currentImage = null;
-    let resizedCanvas = null;
     let originalFile = null;
+    let currentTemplate = null;
+    let resized = false;
+    let previewRun = 0;
+
+    // Same as the lowest value of the quality slider
+    const MIN_QUALITY = 10;
 
     // ==================== TEMPLATE DATABASE ====================
+    // size is the maximum file size, or N/A if none is known
     
     const TEMPLATES = {
         'photo-id': {
@@ -195,6 +201,23 @@ const PhotoResizerToolController = (function() {
                     </div>
                 </div>
 
+                <div class="settings-group" id="resizerFitOptions" style="display: none;">
+                    <label>
+                        <span class="material-symbols-outlined">crop</span>
+                        Fit Photo to Template:
+                        <select id="resizerFit">
+                            <option value="cover">Fill the size (crops edges)</option>
+                            <option value="contain">Show whole photo (adds white borders)</option>
+                        </select>
+                    </label>
+                    <label id="resizerCropLabel">
+                        Keep:
+                        <span id="resizerCropStart">Top</span>
+                        <input type="range" id="resizerCropPosition" min="0" max="100" value="50" aria-label="Crop position">
+                        <span id="resizerCropEnd">Bottom</span>
+                    </label>
+                </div>
+
                 <div class="settings-group">
                     <label>
                         <span class="material-symbols-outlined">image</span>
@@ -270,6 +293,16 @@ const PhotoResizerToolController = (function() {
         var applyCustomBtn = document.getElementById('applyCustomSizeBtn');
         var maintainAspect = document.getElementById('maintainAspectResizer');
 
+        // A new page starts without an image
+        currentImage = null;
+        currentTemplate = null;
+        resized = false;
+        previewRun++;
+
+        ['resizerFormat', 'resizerQuality', 'resizerFit', 'resizerCropPosition'].forEach(function(id) {
+            document.getElementById(id).addEventListener('change', refreshPreview);
+        });
+
         if (qualityRange && qualityLabel) {
             qualityRange.addEventListener('input', function() {
                 qualityLabel.textContent = this.value + '%';
@@ -332,31 +365,46 @@ const PhotoResizerToolController = (function() {
 
         if (maintainAspect) {
             maintainAspect.addEventListener('change', function() {
-                if (this.checked && currentImage) {
-                    var ratio = currentImage.height / currentImage.width;
-                    customHeight.value = Math.round(parseInt(customWidth.value) * ratio);
-                }
-                updateResizePreview();
+                // A template keeps its exact size
+                if (currentTemplate) return;
+                if (this.checked) lockHeightToWidth();
+                refreshPreview();
             });
         }
 
         if (customWidth && customHeight) {
             customWidth.addEventListener('change', function() {
-                if (maintainAspect && maintainAspect.checked && currentImage) {
-                    var ratio = currentImage.height / currentImage.width;
-                    customHeight.value = Math.round(parseInt(this.value) * ratio);
-                }
-                updateResizePreview();
+                clearTemplate();
+                if (maintainAspect && maintainAspect.checked) lockHeightToWidth();
+                refreshPreview();
             });
 
             customHeight.addEventListener('change', function() {
+                clearTemplate();
                 if (maintainAspect && maintainAspect.checked && currentImage) {
                     var ratio = currentImage.width / currentImage.height;
-                    customWidth.value = Math.round(parseInt(this.value) * ratio);
+                    customWidth.value = Math.max(1, Math.round(parseInt(this.value) * ratio));
                 }
-                updateResizePreview();
+                refreshPreview();
             });
         }
+    }
+
+    function lockHeightToWidth() {
+        if (!currentImage) return;
+        var ratio = currentImage.height / currentImage.width;
+        var width = parseInt(document.getElementById('customWidth').value);
+        document.getElementById('customHeight').value = Math.max(1, Math.round(width * ratio));
+    }
+
+    /**
+     * Go back to a custom size
+     */
+    function clearTemplate() {
+        if (!currentTemplate) return;
+        currentTemplate = null;
+        document.querySelectorAll('#templateButtons button').forEach(function(b) { b.classList.remove('active'); });
+        document.getElementById('templateInfo').style.display = 'none';
     }
 
     function loadTemplates(category) {
@@ -377,12 +425,13 @@ const PhotoResizerToolController = (function() {
         templates.forEach(function(template) {
             var btn = document.createElement('button');
             btn.className = 'btn btn-secondary btn-sm';
-            btn.innerHTML = template.name + ' <span style="font-size:0.7rem;opacity:0.7;">' + template.size + '</span>';
+            btn.innerHTML = template.name + ' <span style="font-size:0.7rem;opacity:0.7;">' + formatTemplateSize(template) + '</span>';
             btn.style.fontSize = '0.8rem';
             btn.title = template.desc;
+            if (template === currentTemplate) btn.classList.add('active');
             
             btn.addEventListener('click', function() {
-                applyTemplate(template);
+                if (!applyTemplate(template)) return;
                 container.querySelectorAll('button').forEach(function(b) { b.classList.remove('active'); });
                 this.classList.add('active');
             });
@@ -404,9 +453,10 @@ const PhotoResizerToolController = (function() {
     function applyTemplate(template) {
         if (!currentImage) {
             showToast('warning', 'Please upload an image first');
-            return;
+            return false;
         }
 
+        currentTemplate = template;
         document.getElementById('customWidth').value = template.width;
         document.getElementById('customHeight').value = template.height;
 
@@ -414,19 +464,30 @@ const PhotoResizerToolController = (function() {
         var infoText = document.getElementById('templateInfoText');
         if (infoDiv && infoText) {
             infoDiv.style.display = 'block';
-            infoText.textContent = '📐 ' + template.name + ' - ' + template.width + '×' + template.height + ' (' + template.size + ') - ' + template.desc;
+            infoText.textContent = '📐 ' + template.name + ' - ' + formatTemplateSize(template) + ' - ' + template.desc;
             infoDiv.style.background = 'var(--md-tertiary-container)';
             infoDiv.style.color = 'var(--md-on-tertiary-container)';
         }
 
-        updateResizePreview();
+        refreshPreview();
         showToast('info', 'Template applied: ' + template.name + ' (' + template.width + '×' + template.height + ')');
+        return true;
     }
 
     function applyCustomSize(width, height) {
         if (!currentImage) {
             showToast('warning', 'Please upload an image first');
             return;
+        }
+
+        clearTemplate();
+        if (document.getElementById('maintainAspectResizer').checked) {
+            // Keep the size unless it came from somewhere else, such as a template
+            if (Math.round(width * currentImage.height / currentImage.width) !== height &&
+                Math.round(height * currentImage.width / currentImage.height) !== width) {
+                lockHeightToWidth();
+                height = parseInt(document.getElementById('customHeight').value);
+            }
         }
 
         var infoDiv = document.getElementById('templateInfo');
@@ -438,7 +499,7 @@ const PhotoResizerToolController = (function() {
             infoDiv.style.color = 'var(--md-on-secondary-container)';
         }
 
-        updateResizePreview();
+        refreshPreview();
         showToast('info', 'Custom size: ' + width + '×' + height);
     }
 
@@ -459,15 +520,15 @@ const PhotoResizerToolController = (function() {
 
             var preview = document.getElementById('resizerOriginalPreview');
             if (preview) {
-                preview.innerHTML = '<img src="' + currentImage.src + '" style="max-width:100%;max-height:400px;border-radius:var(--md-shape-small);">';
+                showPreviewImage(preview, file);
             }
 
             document.getElementById('resizerOriginalDimensions').textContent = 
                 currentImage.width + ' × ' + currentImage.height;
 
             document.getElementById('applyResizerBtn').disabled = false;
-            updateResizePreview();
-            document.querySelectorAll('#templateButtons button').forEach(function(b) { b.classList.remove('active'); });
+            clearTemplate();
+            refreshPreview();
 
             showToast('success', 'Image loaded: ' + currentImage.width + '×' + currentImage.height);
 
@@ -477,61 +538,229 @@ const PhotoResizerToolController = (function() {
         }
     }
 
-    function updateResizePreview() {
-        if (!currentImage) return;
-
-        var width = parseInt(document.getElementById('customWidth').value) || currentImage.width;
-        var height = parseInt(document.getElementById('customHeight').value) || currentImage.height;
-
-        document.getElementById('resizerResizedDimensions').textContent = width + ' × ' + height;
-
-        var preview = document.getElementById('resizerResizedPreview');
-        if (preview) {
-            var maintainAspectEl = document.getElementById('maintainAspectResizer');
-            var maintainAspect = maintainAspectEl ? maintainAspectEl.checked : true;
-            var canvas = CanvasHelpers.resizeImage(currentImage, width, height, maintainAspect);
-            var format = document.getElementById('resizerFormat').value;
-            var quality = parseInt(document.getElementById('resizerQuality').value) / 100;
-            var dataURL = canvas.toDataURL(format, quality);
-            preview.innerHTML = '<img src="' + dataURL + '" style="max-width:100%;max-height:400px;border-radius:var(--md-shape-small);">';
-            
-            var sizeInBytes = Math.round((dataURL.length * 3) / 4);
-            document.getElementById('resizerFileSize').textContent = 'Est. Size: ' + FileHelpers.formatFileSize(sizeInBytes);
-        }
+    /**
+     * Read a template's maximum file size. 1 KB is counted as 1000 bytes, so the
+     * result is within the limit whichever way the receiving site counts.
+     */
+    function getMaxBytes(template) {
+        var match = template ? /^(\d+) KB$/.exec(template.size) : null;
+        return match ? parseInt(match[1]) * 1000 : null;
     }
 
-    function applyResize() {
+    function formatTemplateSize(template) {
+        return template.width + '×' + template.height + (getMaxBytes(template) ? ', max ' + template.size : '');
+    }
+
+    function formatKB(bytes) {
+        return (bytes / 1000).toFixed(1) + ' KB';
+    }
+
+    /**
+     * Read the current settings. Returns null if the dimensions are not valid.
+     */
+    function getSettings() {
+        var width = parseInt(document.getElementById('customWidth').value);
+        var height = parseInt(document.getElementById('customHeight').value);
+        if (!(width >= 1 && height >= 1)) return null;
+
+        return {
+            image: currentImage,
+            template: currentTemplate,
+            width: width,
+            height: height,
+            fit: document.getElementById('resizerFit').value,
+            position: parseInt(document.getElementById('resizerCropPosition').value) / 100,
+            format: document.getElementById('resizerFormat').value,
+            quality: parseInt(document.getElementById('resizerQuality').value)
+        };
+    }
+
+    /**
+     * Draw the image at exactly the requested size. Templates never distort the
+     * photo: it is either cropped to fill the size, or fitted on white.
+     */
+    function drawResized(settings) {
+        var image = settings.image;
+        var width = settings.width;
+        var height = settings.height;
+        var contain = settings.template && settings.fit === 'contain';
+
+        var canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        var ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        // JPEG has no transparency, clear areas would turn black
+        if (contain || settings.format === 'image/jpeg') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        if (!settings.template) {
+            ctx.drawImage(image, 0, 0, width, height);
+        } else if (contain) {
+            var fitScale = Math.min(width / image.width, height / image.height);
+            var fitWidth = Math.max(1, Math.round(image.width * fitScale));
+            var fitHeight = Math.max(1, Math.round(image.height * fitScale));
+            ctx.drawImage(image, Math.round((width - fitWidth) / 2), Math.round((height - fitHeight) / 2), fitWidth, fitHeight);
+        } else {
+            var fillScale = Math.max(width / image.width, height / image.height);
+            var cropWidth = Math.min(image.width, width / fillScale);
+            var cropHeight = Math.min(image.height, height / fillScale);
+            ctx.drawImage(image,
+                (image.width - cropWidth) * settings.position, (image.height - cropHeight) * settings.position,
+                cropWidth, cropHeight, 0, 0, width, height);
+        }
+
+        return canvas;
+    }
+
+    /**
+     * Encode with the chosen quality. If the template has a size limit, use the
+     * highest quality (never above the chosen one) that stays within it.
+     */
+    async function encodeResized(settings) {
+        var canvas = drawResized(settings);
+        var maxBytes = getMaxBytes(settings.template);
+
+        async function encode(quality) {
+            var blob = await FileHelpers.canvasToBlob(canvas, settings.format, quality / 100);
+            if (!blob) throw new Error('The browser could not create an image of this size');
+            return { blob: blob, quality: quality };
+        }
+
+        var best = await encode(settings.quality);
+        if (maxBytes && best.blob.size > maxBytes && settings.format !== 'image/png') {
+            var low = MIN_QUALITY;
+            var high = settings.quality - 1;
+            var found = null;
+            while (low <= high) {
+                var middle = Math.floor((low + high) / 2);
+                var attempt = await encode(middle);
+                if (attempt.blob.size <= maxBytes) {
+                    found = attempt;
+                    low = middle + 1;
+                } else {
+                    high = middle - 1;
+                }
+            }
+            best = found || await encode(MIN_QUALITY);
+        }
+
+        return {
+            blob: best.blob,
+            quality: best.quality,
+            settings: settings,
+            overLimit: !!maxBytes && best.blob.size > maxBytes
+        };
+    }
+
+    function getLimitMessage(result) {
+        var advice = result.settings.format === 'image/png'
+            ? 'PNG quality cannot be lowered. Choose JPEG as the output format.'
+            : 'It is still too large at the lowest quality. Try a simpler or less noisy photo.';
+        return 'Over the size limit: ' + formatKB(result.blob.size) + ', but ' + result.settings.template.name +
+            ' allows ' + result.settings.template.size + '. ' + advice;
+    }
+
+    /**
+     * Show the result of the current settings and return it. Returns null if there
+     * is nothing to show, or if the settings changed while it was being made.
+     */
+    async function updateResizePreview() {
+        var run = ++previewRun;
+        var settings = currentImage ? getSettings() : null;
+        if (!settings) return null;
+
+        updateFitOptions(settings);
+        document.getElementById('resizerResizedDimensions').textContent = settings.width + ' × ' + settings.height;
+
+        var result;
+        try {
+            result = await encodeResized(settings);
+        } catch (error) {
+            if (run !== previewRun) return null;
+            throw error;
+        }
+
+        // Another change, or another tool, has taken over
+        var preview = document.getElementById('resizerResizedPreview');
+        if (run !== previewRun || !preview) return null;
+
+        showPreviewImage(preview, result.blob);
+
+        var sizeText = 'Size: ' + formatKB(result.blob.size);
+        if (result.overLimit) {
+            sizeText = '⚠️ ' + getLimitMessage(result);
+        } else if (getMaxBytes(settings.template)) {
+            sizeText += ' (limit ' + settings.template.size;
+            if (result.quality < settings.quality) sizeText += ', quality lowered to ' + result.quality + '%';
+            sizeText += ')';
+        }
+        document.getElementById('resizerFileSize').textContent = sizeText;
+
+        return result;
+    }
+
+    function refreshPreview() {
+        updateResizePreview().catch(function(error) {
+            console.error('Preview error:', error);
+            showToast('error', 'Preview failed: ' + error.message);
+        });
+    }
+
+    function showPreviewImage(container, blob) {
+        var img = FileHelpers.createPreviewImage(blob);
+        img.style.cssText = 'max-width:100%;max-height:400px;border-radius:var(--md-shape-small);';
+        container.innerHTML = '';
+        container.appendChild(img);
+    }
+
+    /**
+     * Fit options only matter for templates, the crop position only when something is cropped
+     */
+    function updateFitOptions(settings) {
+        var group = document.getElementById('resizerFitOptions');
+        group.style.display = settings.template ? '' : 'none';
+        if (!settings.template) return;
+
+        var photoRatio = settings.image.width / settings.image.height;
+        var sizeRatio = settings.width / settings.height;
+        var cropped = settings.fit === 'cover' && Math.abs(photoRatio - sizeRatio) > 0.001;
+        document.getElementById('resizerCropLabel').style.display = cropped ? '' : 'none';
+        document.getElementById('resizerCropStart').textContent = photoRatio > sizeRatio ? 'Left' : 'Top';
+        document.getElementById('resizerCropEnd').textContent = photoRatio > sizeRatio ? 'Right' : 'Bottom';
+    }
+
+    async function applyResize() {
         if (!currentImage) {
             showToast('warning', 'Please load an image first');
             return;
         }
 
-        var width = parseInt(document.getElementById('customWidth').value);
-        var height = parseInt(document.getElementById('customHeight').value);
-
-        if (width < 1 || height < 1) {
+        if (!getSettings()) {
             showToast('error', 'Invalid dimensions');
             return;
         }
 
         try {
-            var maintainAspectEl = document.getElementById('maintainAspectResizer');
-            var maintainAspect = maintainAspectEl ? maintainAspectEl.checked : true;
-            resizedCanvas = CanvasHelpers.resizeImage(currentImage, width, height, maintainAspect);
-            
-            var preview = document.getElementById('resizerResizedPreview');
-            if (preview) {
-                var format = document.getElementById('resizerFormat').value;
-                var quality = parseInt(document.getElementById('resizerQuality').value) / 100;
-                var dataURL = resizedCanvas.toDataURL(format, quality);
-                preview.innerHTML = '<img src="' + dataURL + '" style="max-width:100%;max-height:400px;border-radius:var(--md-shape-small);">';
+            var result = await updateResizePreview();
+            if (!result) return;
+
+            resized = true;
+            document.getElementById('downloadResizerBtn').disabled = false;
+            var size = result.settings.width + ' × ' + result.settings.height;
+            if (result.overLimit) {
+                showToast('warning', getLimitMessage(result), 8000);
+            } else {
+                showToast('success', 'Image resized to ' + size + ' (' + formatKB(result.blob.size) + ')');
             }
 
-            document.getElementById('downloadResizerBtn').disabled = false;
-            showToast('success', 'Image resized to ' + width + ' × ' + height);
-
             if (document.getElementById('autoDownload').checked) {
-                downloadResized();
+                saveResult(result);
             }
 
         } catch (error) {
@@ -540,26 +769,37 @@ const PhotoResizerToolController = (function() {
         }
     }
 
-    function downloadResized() {
-        if (!resizedCanvas) {
+    async function downloadResized() {
+        if (!resized || !currentImage) {
             showToast('warning', 'Please apply resize first');
             return;
         }
 
-        var format = document.getElementById('resizerFormat').value;
-        var quality = parseInt(document.getElementById('resizerQuality').value) / 100;
-        var extension = format.split('/')[1] || 'png';
-        
-        var dataURL = resizedCanvas.toDataURL(format, quality);
-        var link = document.createElement('a');
-        var name = originalFile ? FileHelpers.getFileNameWithoutExtension(originalFile.name) : 'image';
-        link.download = name + '_resized.' + extension;
-        link.href = dataURL;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        if (!getSettings()) {
+            showToast('error', 'Invalid dimensions');
+            return;
+        }
 
-        showToast('success', 'Resized image downloaded');
+        try {
+            // Use the current settings, so the file always matches the preview
+            var result = await updateResizePreview();
+            if (result) saveResult(result);
+        } catch (error) {
+            console.error('Download error:', error);
+            showToast('error', 'Download failed: ' + error.message);
+        }
+    }
+
+    function saveResult(result) {
+        var extension = result.blob.type.split('/')[1] || 'png';
+        var name = originalFile ? FileHelpers.getFileNameWithoutExtension(originalFile.name) : 'image';
+        FileHelpers.downloadBlob(result.blob, name + '_resized.' + extension);
+
+        if (result.overLimit) {
+            showToast('warning', 'Downloaded, but ' + formatKB(result.blob.size) + ' is over the ' + result.settings.template.size + ' limit', 8000);
+        } else {
+            showToast('success', 'Resized image downloaded');
+        }
     }
 
     return {
