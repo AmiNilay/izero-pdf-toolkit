@@ -11,7 +11,7 @@
     // ============================================
     const APP = {
         name: 'iZeroPDF',
-        version: '2.7.0',
+        version: '2.7.1',
         tagline: 'Your PDF & Image Toolkit',
         cacheKey: 'izero-pdf-cache-consent'
     };

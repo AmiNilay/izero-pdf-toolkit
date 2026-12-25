@@ -2,6 +2,13 @@
 
 All notable changes to iZeroPDF are listed in this file.
 
+## [2.7.1] - 2026-12-25
+
+### Fixed
+- **OCR**: the page list always belongs to the file you chose last.
+
+---
+
 ## [2.7.0] - 2026-12-25
 
 ### Added

@@ -145,3 +145,39 @@ test('ocr tool: the progress shown is that of the current file, also after leavi
     });
     assert.deepEqual(page.errors, []);
 });
+
+test('ocr tool: a slow PDF does not fill the page list of the file chosen after it', async () => {
+    const page = await open('/?tool=ocr-pdf');
+    const result = await page.evaluate(async () => {
+        const waiting = [];
+        PdfLoader.openWithPdfJs = task => {
+            task.promise.catch(() => {}); // The files are not real PDFs
+            return new Promise(resolve => waiting.push(numPages => resolve({ numPages })));
+        };
+        const pages = () => T.isShown('ocrPageSelectGroup') ? document.getElementById('ocrPageSelect').options.length : 0;
+        const choose = async (name, type, n) => {
+            T.choose('ocrFileInput', T.file(new Uint8Array(4), name, type));
+            if (n !== undefined) await T.until(() => waiting[n], name);
+        };
+        const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+        const shown = {};
+
+        await choose('slow.pdf', 'application/pdf', 0);
+        await choose('quick.pdf', 'application/pdf', 1);
+        waiting[1](3);
+        await T.until(pages, 'the pages of the quick file');
+        waiting[0](9);
+        await settle();
+        shown.quick = pages();
+
+        await choose('slow.pdf', 'application/pdf', 2);
+        shown.whileReading = pages();
+        await choose('photo.png', 'image/png');
+        waiting[2](9);
+        await settle();
+        shown.photo = pages();
+        return shown;
+    });
+    assert.deepEqual(result, { quick: 3, whileReading: 0, photo: 0 });
+    assert.deepEqual(page.errors, []);
+});
