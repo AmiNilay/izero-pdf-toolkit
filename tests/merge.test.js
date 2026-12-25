@@ -147,6 +147,70 @@ test('merge keeps the bookmarks of every file', async () => {
     assert.deepEqual(result.style, [[255, 0, 0], true]);
 });
 
+test('merge keeps links to named destinations working', async () => {
+    const page = await openMerge();
+    const result = await page.evaluate(async () => {
+        const { PDFName, PDFString, PDFHexString } = PDFLib;
+        const make = damage => T.pdf(['a', 'b', 'c'], (page, i, doc) => {
+            if (i !== 2) return;
+            const { context, catalog } = doc;
+            const pages = doc.getPages();
+            const [, second, third] = pages.map(item => item.ref);
+            const root = context.nextRef();
+            const leaf = context.obj({ Names: [PDFString.of('new'), context.obj({ D: [second, 'XYZ', 10, 300, null] })] });
+            // The tree contains itself and things that do not belong there
+            context.assign(root, context.obj({ Kids: damage ? [root, 7, context.nextRef(), context.register(leaf)] : [context.register(leaf)] }));
+            if (damage) leaf.lookup(PDFName.of('Names')).push(PDFString.of('odd'));
+            catalog.set(PDFName.of('Names'), context.obj({ Dests: root }));
+            catalog.set(PDFName.of('Dests'), context.obj({ old: [third, 'FitH', 200] }));
+            if (damage) catalog.set(PDFName.of('Outlines'), context.obj({ First: 5 }));
+
+            const shared = context.register(context.obj({ S: 'GoTo', D: PDFHexString.of('6E6577') }));
+            const chained = context.register(context.obj({ S: 'GoTo', D: PDFString.of('new') }));
+            [
+                { Dest: PDFString.of('new') }, { Dest: 'old' }, { A: shared }, { A: shared },
+                { Dest: [1, 'FitV', 40] }, { Dest: PDFString.of('missing') }, { A: { S: 'GoTo', D: [4, 'Fit'] } },
+                { A: { S: 'URI', URI: PDFString.of('https://example.com/'), Next: [chained] } },
+                { A: { S: 'GoToR', F: PDFString.of('other.pdf'), D: PDFString.of('new') } }
+            ].forEach(entries => pages[0].node.addAnnot(context.register(context.obj({
+                Type: 'Annot', Subtype: 'Link', Rect: [10, 10, 50, 50], ...entries
+            }))));
+        });
+        const read = async (list, options) => {
+            const { bytes } = await M.merge(list, options);
+            const pdf = await T.open(bytes);
+            const links = [];
+            for (const first of [1, 4]) {
+                const annots = await (await pdf.getPage(first)).getAnnotations();
+                links.push(await Promise.all(annots.map(async ({ dest, url }) => Array.isArray(dest)
+                    ? [await pdf.getPageIndex(dest[0]) + 1, ...dest.slice(1).map(value => value && value.name || (value && Math.round(value)))]
+                    : url || dest || null)));
+            }
+            const doc = await PDFLib.PDFDocument.load(bytes);
+            const action = doc.getPage(3).node.Annots().lookup(7).lookup(PDFName.of('A'));
+            const next = action.lookup(PDFName.of('Next')).lookup(0).lookup(PDFName.of('D'));
+            const remote = doc.getPage(3).node.Annots().lookup(8).lookup(PDFName.of('A')).lookup(PDFName.of('D'));
+            return { links, next: [next.get(0) === doc.getPage(4).ref, Math.round(next.lookup(3).asNumber())], remote: remote.decodeText() };
+        };
+        const file = await make(false);
+        return { original: await read([file, file]), scaled: await read([file, file], { pageSize: 'a5' }), damaged: await read([file, await make(true)]) };
+    });
+    const scale = 419.53 / 400;
+    const shift = (595.28 - 500 * scale) / 2;
+    const expected = (first, x = value => value, y = x) => {
+        const named = [first + 1, 'XYZ', x(10), y(300), null];
+        return [named, [first + 2, 'FitH', y(200)], named, named, [first + 1, 'FitV', x(40)], null, null, 'https://example.com/'];
+    };
+    const [x, y] = [value => Math.round(value * scale), value => Math.round(value * scale + shift)];
+    const local = ({ links }) => links.map(list => list.slice(0, 8));
+    assert.deepEqual(local(result.original), [expected(1), expected(4)]);
+    assert.deepEqual(local(result.damaged), [expected(1), expected(4)]);
+    assert.deepEqual(local(result.scaled), [expected(1, x, y), expected(4, x, y)]);
+    assert.deepEqual(result.original.next, [true, 300]);
+    assert.deepEqual(result.scaled.next, [true, y(300)]);
+    assert.equal(result.scaled.remote, 'new');
+});
+
 test('merge keeps forms fillable, and fields of different files apart', async () => {
     const page = await openMerge();
     const result = await page.evaluate(async () => {
