@@ -11,7 +11,7 @@ const OcrToolController = (function() {
     let isPdf = false;
     let totalPdfPages = 1;
     let extractedText = '';
-    let visit = 0; // Goes up with each new file, so a slow read can't show its text for another one
+    let visit = 0; // Goes up with each new file and each run, so a slow read can't show its text or progress for another one
 
     function render() {
         const container = document.getElementById('toolContent');
@@ -122,6 +122,7 @@ const OcrToolController = (function() {
         extractedText = '';
         visit++;
         document.getElementById('ocrResultSection').style.display = 'none';
+        document.getElementById('ocrProgress').style.display = 'none';
         document.getElementById('btnStartOcr').disabled = false;
 
         const workspace = document.getElementById('ocrWorkspace');
@@ -163,18 +164,23 @@ const OcrToolController = (function() {
     async function executeOcr() {
         if (!currentFile) return;
 
-        const thisVisit = visit;
+        const thisVisit = ++visit;
         const progress = document.getElementById('ocrProgress');
         const progressBar = document.getElementById('ocrProgressBar');
         const progressText = document.getElementById('ocrProgressText');
         const btnStart = document.getElementById('btnStartOcr');
         const lang = document.getElementById('ocrLanguage').value || 'eng';
 
+        // False once there is a new file or run, or the user opened another tool
+        const isCurrent = () => thisVisit === visit && progress.isConnected;
+
         if (progress) progress.style.display = 'block';
+        if (progressBar) progressBar.style.width = '0%';
+        if (progressText) progressText.textContent = 'Starting the text reader...';
         if (btnStart) btnStart.disabled = true;
 
         function updateProgress(m) {
-            if (!m || thisVisit !== visit) return;
+            if (!m || !isCurrent()) return;
             const pct = Math.round((m.progress || 0) * 100);
             if (progressBar) progressBar.style.width = Math.max(15, pct) + '%';
             if (progressText) {
@@ -194,7 +200,7 @@ const OcrToolController = (function() {
                 result = await OcrEngine.recognizeImage(currentFile, lang, updateProgress);
             }
 
-            if (thisVisit !== visit) return;
+            if (!isCurrent()) return;
             if (progressBar) progressBar.style.width = '100%';
             extractedText = result.text.trim();
 
@@ -205,13 +211,15 @@ const OcrToolController = (function() {
 
         } catch (err) {
             console.error('OCR failed:', err);
-            if (thisVisit !== visit) return;
-            if (typeof showToast === 'function') showToast('error', 'OCR error: ' + err.message);
+            if (!isCurrent()) return;
+            if (typeof showToast === 'function') showToast('error', 'OCR error: ' + (err.message || err));
         } finally {
-            if (btnStart) btnStart.disabled = false;
-            setTimeout(() => {
-                if (progress) progress.style.display = 'none';
-            }, 600);
+            if (isCurrent()) {
+                if (btnStart) btnStart.disabled = false;
+                setTimeout(() => {
+                    if (isCurrent()) progress.style.display = 'none';
+                }, 600);
+            }
         }
     }
 
