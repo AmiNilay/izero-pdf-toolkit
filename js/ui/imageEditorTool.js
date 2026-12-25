@@ -11,10 +11,6 @@ const ImageEditorToolController = (function() {
     let editedCanvas = null;
     let originalFile = null;
 
-    // Watermark settings
-    let watermarkText = 'iZeroPDF';
-    let watermarkPosition = 'center';
-
     function render() {
         var container = document.getElementById('toolContent');
         if (!container) return;
@@ -236,7 +232,6 @@ const ImageEditorToolController = (function() {
         }
 
         var canvas = CanvasHelpers.imageToCanvas(currentImage);
-        var ctx = canvas.getContext('2d');
         var width = canvas.width;
         var height = canvas.height;
 
@@ -470,5 +465,3 @@ const ImageEditorToolController = (function() {
     };
 
 })();
-
-window.ImageEditorToolController = ImageEditorToolController;

@@ -183,7 +183,7 @@ h1:focus, h1:focus-visible, main:focus, main:focus-visible { outline: 0; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { cursor: not-allowed; }
 
-.btn-primary, .btn-danger {
+.btn-primary {
     color: #FFF;
     background: linear-gradient(180deg, #2F78FF, #0A4BEB 60%, #0743D6);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -3px 0 rgba(2, 24, 110, .35), 0 12px 24px -8px rgba(11, 75, 235, .65);
@@ -197,28 +197,21 @@ h1:focus, h1:focus-visible, main:focus, main:focus-visible { outline: 0; }
 }
 .btn-success:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -3px 0 rgba(0, 50, 48, .4), 0 20px 32px -8px rgba(0, 120, 112, .65); }
 
-.btn-danger {
-    background: linear-gradient(180deg, #EC2F67, #C9124A 60%, #B80C40);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -3px 0 rgba(90, 0, 28, .4), 0 12px 24px -8px rgba(200, 18, 74, .6);
-}
-.btn-danger:hover:not(:disabled) { transform: translateY(-2px); }
-
-.btn-secondary, .btn-outline {
+.btn-secondary {
     color: var(--ink);
     background: var(--card);
     box-shadow: var(--sh1), var(--hi), 0 0 0 1px var(--line);
 }
-.btn-secondary:hover:not(:disabled), .btn-outline:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--sh2), var(--hi), 0 0 0 1px var(--line); }
-[data-theme="dark"] .btn-secondary, [data-theme="dark"] .btn-outline { background: #1B2950; }
+.btn-secondary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--sh2), var(--hi), 0 0 0 1px var(--line); }
+[data-theme="dark"] .btn-secondary { background: #1B2950; }
 
-.btn-primary:disabled, .btn-success:disabled, .btn-danger:disabled {
+.btn-primary:disabled, .btn-success:disabled {
     color: var(--mut);
     background: color-mix(in srgb, var(--mut) 14%, var(--sunk));
     box-shadow: inset 0 1px 2px rgba(13, 42, 110, .1);
 }
-.btn-secondary:disabled, .btn-outline:disabled { opacity: .5; }
+.btn-secondary:disabled { opacity: .5; }
 
-.btn-lg { min-height: 58px; }
 .btn-sm { min-height: 44px; padding: 8px 16px; border-radius: 15px; font-size: 15px; gap: 7px; }
 .btn-sm .material-symbols-outlined { font-size: 20px; }
 
@@ -240,7 +233,6 @@ h1:focus, h1:focus-visible, main:focus, main:focus-visible { outline: 0; }
 }
 
 .toast {
-    --t: var(--org);
     display: flex;
     align-items: center;
     gap: 12px;

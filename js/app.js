@@ -142,9 +142,6 @@
         }, true);
     }
 
-    // Tools call this after each conversion. Nothing displays a count any more, so it does nothing.
-    window.incrementFileCount = function() {};
-
     // ============================================
     // REGISTER SERVICE WORKER - FIXED!
     // ============================================
@@ -319,19 +316,6 @@
             if (bar) bar.style.width = '0%';
             if (textEl) textEl.textContent = '';
         }
-    };
-
-    window.handleError = function(error, context) {
-        context = context || '';
-        console.error('Error in ' + context + ':', error);
-        showToast('error', context + ': ' + error.message);
-    };
-
-    window.App = {
-        version: APP.version,
-        name: APP.name,
-        ThemeManager: window.ThemeManager,
-        incrementFileCount: window.incrementFileCount
     };
 
     console.log(APP.name + ' v' + APP.version + ' ready!');

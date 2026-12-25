@@ -126,10 +126,6 @@ const PhotoResizerToolController = (function() {
         }
     };
 
-    function getTemplateCategories() {
-        return Object.keys(TEMPLATES);
-    }
-
     function getTemplatesByCategory(category) {
         return TEMPLATES[category]?.templates || [];
     }
@@ -766,13 +762,7 @@ const PhotoResizerToolController = (function() {
     }
 
     return {
-        render: render,
-        getTemplateCategories: getTemplateCategories,
-        getTemplatesByCategory: getTemplatesByCategory,
-        getCategoryInfo: getCategoryInfo,
-        TEMPLATES: TEMPLATES
+        render: render
     };
 
 })();
-
-window.PhotoResizerToolController = PhotoResizerToolController;

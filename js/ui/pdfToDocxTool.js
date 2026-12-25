@@ -144,9 +144,6 @@ function renderPdfToDocxTool() {
             });
 
             resultPanel.style.display = 'block';
-            if (typeof window.incrementFileCount === 'function') {
-                window.incrementFileCount();
-            }
         } catch (err) {
             console.error('Docx conversion error:', err);
             showToast('error', 'Error converting to Word: ' + err.message);

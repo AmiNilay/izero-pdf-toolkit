@@ -229,11 +229,6 @@ function renderBatchTool() {
 
             renderBatchResult(batchResult);
 
-            if (typeof window.incrementFileCount === 'function') {
-                for (let i = 0; i < batchResult.succeeded; i++) {
-                    window.incrementFileCount();
-                }
-            }
         } catch (err) {
             console.error('Batch error:', err);
             showToast('error', 'Error processing files: ' + err.message);

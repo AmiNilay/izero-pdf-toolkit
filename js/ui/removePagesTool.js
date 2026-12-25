@@ -386,5 +386,3 @@ const RemovePagesToolController = (function() {
     };
 
 })();
-
-window.RemovePagesToolController = RemovePagesToolController;

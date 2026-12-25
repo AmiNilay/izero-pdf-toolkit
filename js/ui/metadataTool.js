@@ -335,7 +335,6 @@ const MetadataToolController = (function() {
 
             // Trigger immediate download
             saveAs(cleanedBlob, outName);
-            if (typeof incrementFileCount === 'function') incrementFileCount();
             if (typeof showToast === 'function') {
                 if (report.unchecked) showToast('warning', 'Details removed, but some photos could not be checked.');
                 else showToast('success', 'Hidden details removed');
@@ -377,7 +376,6 @@ const MetadataToolController = (function() {
             showResult(cleanedBlob, outName, 'The picture was saved again without its EXIF data, such as place, time and camera.');
 
             saveAs(cleanedBlob, outName);
-            if (typeof incrementFileCount === 'function') incrementFileCount();
             if (typeof showToast === 'function') showToast('success', 'Photo details removed');
 
         } catch (err) {

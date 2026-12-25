@@ -471,5 +471,3 @@ const OrganizePdfToolController = (function() {
     };
 
 })();
-
-window.OrganizePdfToolController = OrganizePdfToolController;

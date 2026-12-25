@@ -33,14 +33,6 @@ const ImageConverter = (function() {
     // Icon sizes written to an ICO file, up to the size of the image
     var ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
 
-    function isFormatSupported(format) {
-        return SUPPORTED_FORMATS[format] !== undefined;
-    }
-
-    function isOutputFormat(format) {
-        return OUTPUT_FORMATS[format] !== undefined;
-    }
-
     /**
      * Decode an image, or throw a readable error if this browser can't
      */
@@ -262,26 +254,11 @@ const ImageConverter = (function() {
         return results;
     }
 
-    function getSupportedInputFormats() {
-        return SUPPORTED_FORMATS;
-    }
-
-    function getOutputFormats() {
-        return OUTPUT_FORMATS;
-    }
-
     return {
         openImage: openImage,
         convertImage: convertImage,
         batchConvert: batchConvert,
-        isFormatSupported: isFormatSupported,
-        isOutputFormat: isOutputFormat,
-        getSupportedInputFormats: getSupportedInputFormats,
-        getOutputFormats: getOutputFormats,
-        SUPPORTED_FORMATS: SUPPORTED_FORMATS,
-        OUTPUT_FORMATS: OUTPUT_FORMATS
+        SUPPORTED_FORMATS: SUPPORTED_FORMATS
     };
 
 })();
-
-window.ImageConverter = ImageConverter;

@@ -295,6 +295,3 @@ const PdfLoader = (function() {
     };
 
 })();
-
-// Make PdfLoader globally available
-window.PdfLoader = PdfLoader;

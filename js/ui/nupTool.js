@@ -250,9 +250,6 @@ function renderNupTool() {
             if (lost.links) summary += ' Links are no longer clickable.';
             resultSummaryText.textContent = summary;
             resultPanel.style.display = 'block';
-            if (typeof window.incrementFileCount === 'function') {
-                window.incrementFileCount();
-            }
         } catch (err) {
             if (!panel.isConnected) return;
             console.error('N-Up error:', err);

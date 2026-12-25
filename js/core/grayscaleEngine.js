@@ -109,11 +109,6 @@ const GrayscaleEngine = (function() {
     }
 
     return {
-        processImageData,
         convertPdfToGrayscale
     };
 })();
-
-if (typeof window !== 'undefined') {
-    window.GrayscaleEngine = GrayscaleEngine;
-}
