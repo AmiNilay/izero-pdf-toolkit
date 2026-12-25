@@ -147,8 +147,6 @@ Each tool has a corresponding UI controller:
 - `showToast(type, message, duration)` - Show toast notification
 - `showProgress(show, percentage, text)` - Show progress bar
 - `Router.navigate(tool)` - Navigate to tool
-- `AppState.getState(key)` - Get application state
-- `AppState.setState(updates)` - Update application state
 - `FileHelpers.formatFileSize(bytes)` - Format file size in human-readable format
 - `Validators.validatePageRange(range, totalPages)` - Validate page range format
 - `showToast(type, message, duration)` - Display toast notification to user

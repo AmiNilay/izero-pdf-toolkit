@@ -56,3 +56,20 @@ out/
 .parcel-cache/
 .eslintcache
 *.bak
+
+# Tests
+coverage/
+test-results/
+
+# Python Helper Scripts
+__pycache__/
+*.pyc
+.venv/
+
+# Keys & Certificates
+*.pem
+*.key
+
+# Local Claude Code Settings
+.claude/settings.local.json
+.claude/worktrees/
