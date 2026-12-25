@@ -7,6 +7,13 @@ const ImageConverterToolController = (function() {
 
     let currentFiles = [];
     let convertedResults = [];
+    let loadId = 0;
+
+    const FORMAT_HINTS = {
+        jpg: 'JPG has no transparency: transparent areas become white.',
+        bmp: 'BMP is saved without transparency: transparent areas become white.',
+        ico: 'ICO holds square icons from 16 px up to the image size, 256 px at most.'
+    };
 
     function render() {
         var container = document.getElementById('toolContent');
@@ -16,14 +23,14 @@ const ImageConverterToolController = (function() {
             <div class="tool-page">
                 <div class="tool-header">
                     <h2>🔄 Convert Images</h2>
-                    <p>Convert images between formats (HEIC, RAW, TIFF, JPG, PNG, WebP, and more)</p>
+                    <p>Convert images between formats (JPG, PNG, WebP, BMP and ICO)</p>
                 </div>
 
                 <div class="upload-area" id="converterUploadArea">
-                    <input type="file" style="display: none;" id="converterFileInput" accept="image/*" multiple>
+                    <input type="file" style="display: none;" id="converterFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/svg+xml,image/avif,image/x-icon,.ico" multiple>
                     <div class="upload-icon material-symbols-outlined">upload_file</div>
                     <div class="upload-text">Drop your images here or click to browse</div>
-                    <div class="upload-hint">Supports 60+ formats including HEIC, RAW, TIFF, JPG, PNG, WebP</div>
+                    <div class="upload-hint">Opens JPG, PNG, WebP, GIF (first frame), BMP, SVG, AVIF and ICO</div>
                 </div>
 
                 <div id="converterFileList" class="file-list" style="display: none;"></div>
@@ -45,6 +52,7 @@ const ImageConverterToolController = (function() {
                         Quality:
                         <input type="range" id="converterQuality" min="10" max="100" value="92">
                         <span id="converterQualityLabel">92%</span>
+                        <span class="hint-text">(JPG and WebP only)</span>
                     </label>
                 </div>
 
@@ -62,6 +70,8 @@ const ImageConverterToolController = (function() {
                         <span class="hint-text">(0 = keep original)</span>
                     </label>
                 </div>
+
+                <p class="hint-text" id="converterFormatHint"></p>
 
                 <button class="btn btn-primary" id="converterConvertBtn" disabled>
                     <span class="material-symbols-outlined">swap_horiz</span> Convert Images
@@ -113,10 +123,20 @@ const ImageConverterToolController = (function() {
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
                 var files = Array.from(this.files);
+                this.value = '';
                 if (files.length > 0) {
                     handleFiles(files);
                 }
             });
+        }
+
+        var targetSelect = document.getElementById('targetFormat');
+        if (targetSelect) {
+            var updateHint = function() {
+                document.getElementById('converterFormatHint').textContent = FORMAT_HINTS[targetSelect.value] || '';
+            };
+            targetSelect.addEventListener('change', updateHint);
+            updateHint();
         }
 
         if (uploadArea) {
@@ -154,31 +174,34 @@ const ImageConverterToolController = (function() {
         }
     }
 
-    function handleFiles(files) {
-        var images = files.filter(function(f) {
-            return Validators.isImage(f);
-        });
-        
-        if (images.length === 0) {
-            showToast('error', 'No valid image files found');
-            return;
-        }
-
+    async function handleFiles(files) {
         // Check if ImageConverter exists
         if (typeof ImageConverter === 'undefined') {
             showToast('error', 'Image Converter engine not loaded');
             return;
         }
 
-        var unsupported = images.filter(function(f) {
-            return !ImageConverter.isFormatSupported(f.type);
-        });
-
-        if (unsupported.length > 0) {
-            var names = unsupported.map(function(f) { return f.name; }).join(', ');
-            showToast('warning', 'Some formats may not be supported: ' + names);
+        // What opens differs per browser (HEIC and TIFF only do in Safari), so try each file
+        var id = ++loadId;
+        var images = [];
+        var rejected = [];
+        for (var i = 0; i < files.length; i++) {
+            try {
+                await ImageConverter.openImage(files[i]);
+                images.push(files[i]);
+            } catch (error) {
+                rejected.push(files[i].name);
+            }
         }
+        if (id !== loadId || !document.getElementById('converterFileList')) return;
 
+        if (rejected.length > 0) {
+            showToast('error', 'This browser cannot open: ' + rejected.join(', ') +
+                '. Use JPG, PNG, WebP, GIF, BMP, SVG, AVIF or ICO images.');
+        }
+        if (images.length === 0) return;
+
+        clearResults();
         currentFiles = images;
         updateFileList();
 
@@ -186,6 +209,12 @@ const ImageConverterToolController = (function() {
         if (convertBtn) convertBtn.disabled = false;
 
         showToast('success', 'Loaded ' + images.length + ' images');
+    }
+
+    function clearResults() {
+        convertedResults = [];
+        document.getElementById('converterResult').style.display = 'none';
+        document.getElementById('converterPreview').style.display = 'none';
     }
 
     function updateFileList() {
@@ -204,7 +233,7 @@ const ImageConverterToolController = (function() {
         for (var i = 0; i < currentFiles.length; i++) {
             var file = currentFiles[i];
             var format = file.type || 'unknown';
-            var formatLabel = 'Unknown';
+            var formatLabel = FileHelpers.escapeHtml(FileHelpers.getFileExtension(file.name).toUpperCase());
             
             if (typeof ImageConverter !== 'undefined' && ImageConverter.SUPPORTED_FORMATS) {
                 var supported = ImageConverter.SUPPORTED_FORMATS[format];
@@ -255,6 +284,7 @@ const ImageConverterToolController = (function() {
         var convertBtn = document.getElementById('converterConvertBtn');
         convertBtn.disabled = true;
         convertBtn.textContent = 'Converting...';
+        clearResults();
 
         try {
             var targetFormat = document.getElementById('targetFormat').value;
@@ -262,28 +292,25 @@ const ImageConverterToolController = (function() {
             var maxWidth = parseInt(document.getElementById('converterMaxWidth').value) || null;
             var maxHeight = parseInt(document.getElementById('converterMaxHeight').value) || null;
 
-            var sameFormat = currentFiles.filter(function(f) {
-                var ext = FileHelpers.getFileExtension(f.name);
-                return ext === targetFormat;
-            });
-
-            if (sameFormat.length > 0) {
-                var names = sameFormat.map(function(f) { return f.name; }).join(', ');
-                if (sameFormat.length === currentFiles.length) {
-                    showToast('info', 'All files are already in ' + targetFormat.toUpperCase() + ' format');
-                    convertBtn.disabled = false;
-                    convertBtn.textContent = 'Convert Images';
-                    return;
-                } else {
-                    showToast('warning', 'Some files are already in ' + targetFormat.toUpperCase() + ' format: ' + names);
-                }
-            }
-
             convertedResults = await ImageConverter.batchConvert(currentFiles, targetFormat, {
                 quality: quality,
                 maxWidth: maxWidth,
                 maxHeight: maxHeight
             });
+
+            var converted = convertedResults.filter(function(r) { return r.blob; });
+            var skipped = convertedResults.filter(function(r) { return r.sameFormat; });
+            var failed = convertedResults.filter(function(r) { return r.error; });
+            var failedText = failed.map(function(r) { return r.name + ': ' + r.error; }).join('; ');
+
+            if (converted.length === 0) {
+                if (failed.length > 0) {
+                    showToast('error', 'Conversion failed: ' + failedText);
+                } else {
+                    showToast('info', 'All files are already in ' + targetFormat.toUpperCase() + ' format');
+                }
+                return;
+            }
 
             var resultDiv = document.getElementById('converterResult');
             if (resultDiv) {
@@ -292,24 +319,29 @@ const ImageConverterToolController = (function() {
 
             var infoSpan = document.getElementById('converterInfo');
             if (infoSpan) {
-                var converted = convertedResults.filter(function(r) { return !r.sameFormat; });
-                var skipped = convertedResults.filter(function(r) { return r.sameFormat; });
                 var msg = converted.length + ' files converted';
                 if (skipped.length > 0) {
                     msg += ', ' + skipped.length + ' files skipped (already in target format)';
                 }
+                if (failed.length > 0) {
+                    msg += ', ' + failed.length + ' files failed';
+                }
                 infoSpan.textContent = msg;
             }
 
-            showPreview(convertedResults);
-            showToast('success', 'Conversion complete!');
+            showPreview(converted);
+            if (failed.length > 0) {
+                showToast('warning', failedText);
+            } else {
+                showToast('success', 'Conversion complete!');
+            }
 
         } catch (error) {
             console.error('Conversion error:', error);
             showToast('error', 'Conversion failed: ' + error.message);
         } finally {
-            convertBtn.disabled = false;
-            convertBtn.textContent = 'Convert Images';
+            convertBtn.disabled = currentFiles.length === 0;
+            convertBtn.innerHTML = '<span class="material-symbols-outlined">swap_horiz</span> Convert Images';
         }
     }
 
@@ -322,7 +354,6 @@ const ImageConverterToolController = (function() {
         
         for (var i = 0; i < results.length; i++) {
             var result = results[i];
-            if (result.sameFormat) continue;
             if (count >= 12) break;
             
             var dataURL = result.canvas.toDataURL('image/png');
@@ -344,45 +375,37 @@ const ImageConverterToolController = (function() {
         preview.style.display = 'block';
     }
 
-    function downloadAll() {
-        if (convertedResults.length === 0) {
+    function getDownloads() {
+        return convertedResults.filter(function(r) { return r.blob; });
+    }
+
+    async function downloadAll() {
+        var downloads = getDownloads();
+        if (downloads.length === 0) {
             showToast('warning', 'No files to download');
             return;
         }
 
-        for (var i = 0; i < convertedResults.length; i++) {
-            var result = convertedResults[i];
-            if (result.sameFormat) continue;
-            DownloadHelpers.downloadBlob(result.blob, result.file.name);
-        }
+        // Spaced out, because browsers drop downloads that start all at once
+        await DownloadHelpers.downloadMultiple(downloads.map(function(r) {
+            return { blob: r.blob, filename: r.file.name };
+        }), 200);
 
-        showToast('success', 'Downloaded ' + convertedResults.length + ' files');
+        showToast('success', 'Downloaded ' + downloads.length + ' files');
     }
 
     async function downloadZip() {
-        if (convertedResults.length === 0) {
+        var files = getDownloads().map(function(r) {
+            return { filename: r.file.name, data: r.blob };
+        });
+        if (files.length === 0) {
             showToast('warning', 'No files to download');
             return;
         }
 
         try {
             showToast('info', 'Creating ZIP...');
-            
-            var files = [];
-            for (var i = 0; i < convertedResults.length; i++) {
-                var result = convertedResults[i];
-                if (result.sameFormat) continue;
-                files.push({
-                    filename: result.file.name,
-                    data: result.blob
-                });
-            }
-            
-            if (files.length === 0) {
-                showToast('warning', 'No converted files to ZIP');
-                return;
-            }
-            
+
             var zip = await ZipHelpers.createZip(files);
             DownloadHelpers.downloadBlob(zip, 'converted_images.zip');
             
