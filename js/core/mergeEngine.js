@@ -17,10 +17,11 @@ const MergeEngine = (function() {
             orientation = null, // 'portrait', 'landscape', or null
             addPageNumbers = false,
             pageNumberPosition = 'bottom-center',
-            pageNumberFormat = 'Page {page} of {total}'
+            pageNumberFormat = 'Page {page} of {total}',
+            onNotice = null // Called with a text about something the merged PDF could not keep
         } = options;
 
-        const { PDFDocument, StandardFonts } = window.PDFLib;
+        const { PDFDocument, PDFName, StandardFonts } = window.PDFLib;
         const mergedPdf = await PDFDocument.create();
         
         // If pageSize specified, calculate target dimensions
@@ -53,18 +54,30 @@ const MergeEngine = (function() {
 
         const font = addPageNumbers ? await mergedPdf.embedFont(StandardFonts.Helvetica) : null;
 
+        const form = { dict: null, names: new Set() };
+        const bookmarks = [];
+
         // Merge all PDFs
         for (let i = 0; i < pdfFiles.length; i++) {
             const file = pdfFiles[i];
             const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
             const pdf = await PdfLoader.load(arrayBuffer, { fileName: file.name });
-            if (targetSize) {
-                fitPages(pdf, targetSize);
-            }
+            const ownBookmarks = readBookmarks(pdf);
+            const transforms = targetSize ? fitPages(pdf, targetSize) : new Map();
+            const hadSignatures = removeSignatures(pdf);
             if (addPageNumbers) {
                 pdf.getPages().forEach(({ node }) => isolateContent(node, getPageView(node).box));
             }
-            const pages = copyAllPages(pdf, mergedPdf);
+            const { copier, refs } = createCopier(pdf, mergedPdf);
+            const lostCalculations = addFormFields(pdf, copier, form); // Changes fields, so before the pages
+            const pages = copyAllPages(pdf, mergedPdf, copier, refs);
+            bookmarks.push(...copyBookmarks(ownBookmarks, copier, transforms));
+            if (onNotice && hadSignatures) {
+                onNotice(`The digital signature in "${file.name}" is no longer valid after merging. Only its appearance was kept.`);
+            }
+            if (onNotice && lostCalculations) {
+                onNotice(`Form fields in "${file.name}" were renamed because another file uses the same names. They no longer calculate automatically.`);
+            }
             
             for (const page of pages) {
                 pageCounter++;
@@ -83,6 +96,15 @@ const MergeEngine = (function() {
             window.showProgress(true, progress, `Merging PDF ${i + 1}/${pdfFiles.length}`);
         }
 
+        const { context, catalog } = mergedPdf;
+        if (form.dict) catalog.set(PDFName.of('AcroForm'), context.register(form.dict));
+        if (bookmarks.length > 0) {
+            const outlines = context.obj({ Type: 'Outlines' });
+            const ref = context.register(outlines);
+            outlines.set(PDFName.of('Count'), context.obj(linkBookmarks(context, outlines, ref, bookmarks)));
+            catalog.set(PDFName.of('Outlines'), ref);
+        }
+
         window.showProgress(false);
         
         const pdfBytes = await mergedPdf.save();
@@ -90,23 +112,334 @@ const MergeEngine = (function() {
     }
 
     /**
-     * Copies all pages of a PDF. PDFDocument.copyPages would make links between
-     * pages point to extra copies that are not part of the merged document.
+     * Copies objects of a PDF, each one only once. It knows where every page will be, while
+     * PDFDocument.copyPages would make links between pages point to extra copies of them.
      */
-    function copyAllPages(pdf, mergedPdf) {
-        const { PDFObjectCopier, PDFPage } = window.PDFLib;
-        const copier = PDFObjectCopier.for(pdf.context, mergedPdf.context);
-        const pages = pdf.getPages();
-        const refs = pages.map(page => {
+    function createCopier(pdf, mergedPdf) {
+        const copier = window.PDFLib.PDFObjectCopier.for(pdf.context, mergedPdf.context);
+        const refs = pdf.getPages().map(page => {
             const ref = mergedPdf.context.nextRef();
             copier.traversedObjects.set(page.ref, ref);
             return ref;
         });
-        return pages.map((page, i) => {
+        return { copier, refs };
+    }
+
+    function copyAllPages(pdf, mergedPdf, copier, refs) {
+        const { PDFPage } = window.PDFLib;
+        return pdf.getPages().map((page, i) => {
             const node = copier.copy(page.node);
             mergedPdf.context.assign(refs[i], node);
             return PDFPage.of(node, refs[i], mergedPdf);
         });
+    }
+
+    /** Reads an entry a form field can inherit from its parents */
+    function getFieldEntry(field, key) {
+        const { PDFName, PDFDict } = window.PDFLib;
+        const seen = new Set();
+        while (field instanceof PDFDict && !seen.has(field)) {
+            seen.add(field);
+            const value = field.context.lookup(field.get(PDFName.of(key)));
+            if (value) return value;
+            field = field.context.lookup(field.get(PDFName.of('Parent')));
+        }
+        return undefined;
+    }
+
+    function getAcroForm(pdf) {
+        const { PDFName, PDFDict } = window.PDFLib;
+        const acroForm = pdf.context.lookup(pdf.catalog.get(PDFName.of('AcroForm')));
+        return acroForm instanceof PDFDict ? acroForm : null;
+    }
+
+    const isText = object => object instanceof window.PDFLib.PDFString || object instanceof window.PDFLib.PDFHexString;
+
+    /** Changes the "/Font size Tf" of a default appearance string (DA). change(name, size) returns both */
+    function changeFont(appearance, change) {
+        const { PDFName, PDFString } = window.PDFLib;
+        const source = appearance instanceof PDFString
+            ? appearance.asString() : appearance.decodeText().replace(/[\\()]/g, '\\$&');
+        return PDFString.of(source.replace(/\/([^\s/]+)\s+([\d.]+)\s+Tf/g, (all, name, size) => {
+            const [font, newSize] = change(PDFName.of(name), Number(size));
+            return `${font} ${Number(newSize.toFixed(3))} Tf`;
+        }));
+    }
+
+    /**
+     * Merging breaks digital signatures, so signed fields leave the form. What they show stays
+     * on the page as a stamp. Signature fields that are still empty can be signed later.
+     * @returns {boolean} Whether there was a signature
+     */
+    function removeSignatures(pdf) {
+        const { PDFName, PDFArray, PDFDict, PDFStream } = window.PDFLib;
+        const { context } = pdf;
+        const name = key => PDFName.of(key);
+        const isSigned = field => getFieldEntry(field, 'FT') === name('Sig') && getFieldEntry(field, 'V') instanceof PDFDict;
+        const seen = new Set();
+        let found = false;
+
+        // Takes signed fields out of a list, and groups that have nothing else in them
+        const prune = (owner, key) => {
+            const list = context.lookup(owner.get(name(key)));
+            if (!(list instanceof PDFArray) || seen.has(owner)) return true;
+            seen.add(owner);
+            let removed = false;
+            const kept = list.asArray().filter(item => {
+                const field = context.lookup(item);
+                if (!(field instanceof PDFDict)) return false;
+                const keep = !isSigned(field) && prune(field, 'Kids');
+                if (!keep) removed = true;
+                return keep;
+            });
+            owner.set(name(key), context.obj(kept));
+            if (removed) found = true;
+            return !removed || kept.length > 0;
+        };
+        const acroForm = getAcroForm(pdf);
+        if (acroForm) prune(acroForm, 'Fields');
+
+        for (const { node } of pdf.getPages()) {
+            const annots = context.lookup(node.get(name('Annots')));
+            if (!(annots instanceof PDFArray)) continue;
+            const signed = new Set(annots.asArray().filter(item => {
+                const annot = context.lookup(item);
+                return annot instanceof PDFDict && annot.get(name('Subtype')) === name('Widget') && isSigned(annot);
+            }));
+            if (signed.size === 0) continue;
+            found = true;
+            node.set(name('Annots'), context.obj(annots.asArray().filter(item => {
+                if (!signed.has(item)) return true;
+                const annot = context.lookup(item);
+                const looks = context.lookup(annot.get(name('AP')));
+                if (!(looks instanceof PDFDict) || !(context.lookup(looks.get(name('N'))) instanceof PDFStream)) return false;
+                const keep = ['Type', 'Rect', 'AP', 'P', 'F', 'OC'].map(name);
+                annot.keys().filter(key => !keep.includes(key)).forEach(key => annot.delete(key));
+                annot.set(name('Subtype'), name('Stamp'));
+                return true;
+            })));
+        }
+        return found;
+    }
+
+    /** Everything a small object contains, to compare objects of two PDFs. Streams count as different. */
+    function describe(object, context, depth = 0) {
+        const { PDFArray, PDFDict, PDFStream } = window.PDFLib;
+        const value = context.lookup(object);
+        if (value instanceof PDFStream || depth > 5) return Symbol('different');
+        const parts = value instanceof PDFDict ? value.entries().sort(([a], [b]) => String(a) < String(b) ? -1 : 1).flat()
+            : value instanceof PDFArray ? value.asArray() : null;
+        if (!parts) return String(value);
+        const texts = parts.map(part => describe(part, context, depth + 1));
+        return texts.find(text => typeof text === 'symbol') || `${value.constructor.name}(${texts.join(' ')})`;
+    }
+
+    /**
+     * Adds the form fields of a PDF to the form of the merged one. Fields with a name that another
+     * file already uses are renamed, because fields of the same name always share their value.
+     * @param {Object} form Collects the merged form: { dict, names }
+     * @returns {boolean} Whether calculations had to be left out
+     */
+    function addFormFields(pdf, copier, form) {
+        const { PDFName, PDFArray, PDFDict, PDFBool, PDFHexString } = window.PDFLib;
+        const { context } = pdf;
+        const name = key => PDFName.of(key);
+        const acroForm = getAcroForm(pdf);
+        const list = acroForm && context.lookup(acroForm.get(name('Fields')));
+        const roots = (list instanceof PDFArray ? list.asArray() : [])
+            .filter(item => context.lookup(item) instanceof PDFDict)
+            .map(item => item instanceof PDFDict ? context.register(item) : item);
+        if (roots.length === 0) return false;
+
+        const target = copier.dest;
+        const isFirst = !form.dict;
+        if (isFirst) form.dict = target.obj({ Fields: [] });
+
+        // Fonts and other resources for typed text. The same name can mean another font here
+        const resources = context.lookup(acroForm.get(name('DR')));
+        const renamedFonts = new Map();
+        if (resources instanceof PDFDict) {
+            if (!form.dict.has(name('DR'))) form.dict.set(name('DR'), target.obj({}));
+            const merged = form.dict.get(name('DR'));
+            for (const [kind, value] of resources.entries()) {
+                const source = context.lookup(value);
+                if (!(source instanceof PDFDict)) {
+                    if (!merged.has(kind)) merged.set(kind, copier.copy(source));
+                    continue;
+                }
+                if (!(merged.get(kind) instanceof PDFDict)) merged.set(kind, target.obj({}));
+                const group = merged.get(kind);
+                for (const [key, item] of source.entries()) {
+                    let free = key;
+                    if (group.has(key)) {
+                        if (kind !== name('Font') || describe(item, context) === describe(group.get(key), target)) continue;
+                        for (let n = 2; group.has(free) || source.has(free); n++) free = name(`${key.decodeText()}_${n}`);
+                        renamedFonts.set(key, free);
+                    }
+                    group.set(free, copier.copy(item));
+                }
+            }
+        }
+
+        // Defaults of the whole form: those of later files move to their fields
+        const defaults = { DA: context.lookup(acroForm.get(name('DA'))), Q: context.lookup(acroForm.get(name('Q'))) };
+        for (const key in defaults) {
+            if (!defaults[key]) continue;
+            if (isFirst) form.dict.set(name(key), copier.copy(defaults[key]));
+            else roots.map(root => context.lookup(root)).filter(root => !root.has(name(key)))
+                .forEach(root => root.set(name(key), defaults[key]));
+        }
+        if (context.lookup(acroForm.get(name('NeedAppearances'))) === PDFBool.True) {
+            form.dict.set(name('NeedAppearances'), PDFBool.True);
+        }
+
+        const pageRefs = new Set(pdf.getPages().map(page => page.ref));
+        const fields = new Set();
+        const visit = field => {
+            if (!(field instanceof PDFDict) || fields.has(field)) return;
+            fields.add(field);
+            const appearance = context.lookup(field.get(name('DA')));
+            if (renamedFonts.size > 0 && isText(appearance)) {
+                field.set(name('DA'), changeFont(appearance, (font, size) => [renamedFonts.get(font) || font, size]));
+            }
+            // A page that is no longer in the PDF would be copied with the field
+            if (field.has(name('P')) && !pageRefs.has(field.get(name('P')))) field.delete(name('P'));
+            const kids = context.lookup(field.get(name('Kids')));
+            if (kids instanceof PDFArray) kids.asArray().forEach(kid => visit(context.lookup(kid)));
+        };
+        roots.forEach(root => visit(context.lookup(root)));
+
+        const getName = root => {
+            const title = context.lookup(context.lookup(root).get(name('T')));
+            return isText(title) ? title.decodeText() : '';
+        };
+        const ownNames = new Set(roots.map(getName).filter(Boolean));
+        const newNames = new Map();
+        for (const own of ownNames) {
+            let free = own;
+            for (let n = 2; form.names.has(free) || (free !== own && ownNames.has(free)); n++) free = `${own}_${n}`;
+            newNames.set(own, free);
+        }
+        let isRenamed = false;
+        const merged = form.dict.get(name('Fields'));
+        for (const root of roots) {
+            const own = getName(root);
+            if (own && newNames.get(own) !== own) {
+                isRenamed = true;
+                context.lookup(root).set(name('T'), PDFHexString.fromText(newNames.get(own)));
+            }
+            merged.push(copier.copy(root));
+        }
+        newNames.forEach(value => form.names.add(value));
+
+        // Calculations find fields by name, so after renaming they would use values of another file
+        const order = context.lookup(acroForm.get(name('CO')));
+        const calculated = (order instanceof PDFArray ? order.asArray() : []).filter(item => fields.has(context.lookup(item)));
+        if (calculated.length === 0 || isRenamed) return calculated.length > 0;
+        if (!form.dict.has(name('CO'))) form.dict.set(name('CO'), target.obj([]));
+        calculated.forEach(item => form.dict.get(name('CO')).push(copier.copy(item)));
+        return false;
+    }
+
+    /**
+     * Reads the bookmarks of a PDF, with named destinations resolved
+     * @returns {Array<{dict, dest, action, isOpen, children}>}
+     */
+    function readBookmarks(pdf) {
+        const { PDFName, PDFArray, PDFDict, PDFNumber } = window.PDFLib;
+        const { context, catalog } = pdf;
+        const read = (dict, key) => context.lookup(dict.get(PDFName.of(key)));
+        const outlines = read(catalog, 'Outlines');
+        if (!(outlines instanceof PDFDict)) return [];
+
+        const seen = new Set();
+        const pageRefs = pdf.getPages().map(page => page.ref);
+        const toKey = value => Array.from(value.asBytes(), byte => String.fromCharCode(byte)).join('');
+        const named = new Map();
+        const readNames = node => {
+            if (!(node instanceof PDFDict) || seen.has(node)) return;
+            seen.add(node);
+            const [names, kids] = [read(node, 'Names'), read(node, 'Kids')];
+            if (names instanceof PDFArray) {
+                for (let i = 0; i + 1 < names.size(); i += 2) {
+                    const key = context.lookup(names.get(i));
+                    if (isText(key)) named.set(toKey(key), names.get(i + 1));
+                }
+            }
+            if (kids instanceof PDFArray) kids.asArray().forEach(kid => readNames(context.lookup(kid)));
+        };
+        const oldNames = read(catalog, 'Dests');
+        if (oldNames instanceof PDFDict) oldNames.entries().forEach(([key, value]) => named.set(toKey(key), value));
+        const nameTrees = read(catalog, 'Names');
+        if (nameTrees instanceof PDFDict) readNames(read(nameTrees, 'Dests'));
+
+        const findDest = value => {
+            let dest = context.lookup(value);
+            if (isText(dest) || dest instanceof PDFName) dest = context.lookup(named.get(toKey(dest)));
+            if (dest instanceof PDFDict) dest = read(dest, 'D');
+            if (!(dest instanceof PDFArray) || dest.size() === 0) return null;
+            const [first, ...view] = dest.asArray();
+            const page = first instanceof PDFNumber ? pageRefs[first.asNumber()] : first;
+            if (!pageRefs.includes(page)) return null;
+            return context.obj([page, ...(view.length > 0 ? view : [PDFName.of('Fit')])]);
+        };
+        const readItems = parent => {
+            const items = [];
+            let dict = read(parent, 'First');
+            while (dict instanceof PDFDict && !seen.has(dict)) {
+                seen.add(dict);
+                const action = read(dict, 'A');
+                const hasAction = action instanceof PDFDict;
+                const isGoTo = hasAction && read(action, 'S') === PDFName.of('GoTo');
+                const count = read(dict, 'Count');
+                items.push({
+                    dict,
+                    dest: findDest(dict.get(PDFName.of('Dest'))) || (isGoTo ? findDest(action.get(PDFName.of('D'))) : null),
+                    action: hasAction && !isGoTo ? action : null,
+                    isOpen: count instanceof PDFNumber && count.asNumber() > 0,
+                    children: readItems(dict)
+                });
+                dict = read(dict, 'Next');
+            }
+            return items;
+        };
+        return readItems(outlines);
+    }
+
+    /** Copies bookmarks to the merged PDF. linkBookmarks connects them once all files are read. */
+    function copyBookmarks(items, copier, transforms) {
+        const { PDFName, PDFHexString } = window.PDFLib;
+        return items.map(({ dict, dest, action, isOpen, children }) => {
+            const { context } = dict;
+            const title = context.lookup(dict.get(PDFName.of('Title')));
+            const copy = copier.dest.obj({ Title: isText(title) ? title.clone() : PDFHexString.fromText('') });
+            for (const key of ['C', 'F']) {
+                const value = context.lookup(dict.get(PDFName.of(key)));
+                if (value) copy.set(PDFName.of(key), copier.copy(value));
+            }
+            if (dest) copy.set(PDFName.of('Dest'), copier.copy(moveDestination(context, dest, transforms)));
+            else if (action) copy.set(PDFName.of('A'), copier.copy(action));
+            return { dict: copy, isOpen, children: copyBookmarks(children, copier, transforms) };
+        });
+    }
+
+    /** Connects bookmarks with their parent and each other. Returns how many are visible when it is open. */
+    function linkBookmarks(context, parent, parentRef, items) {
+        const { PDFName } = window.PDFLib;
+        const refs = items.map(({ dict }) => context.register(dict));
+        let visible = items.length;
+        items.forEach(({ dict, isOpen, children }, i) => {
+            dict.set(PDFName.of('Parent'), parentRef);
+            if (i > 0) dict.set(PDFName.of('Prev'), refs[i - 1]);
+            if (i < refs.length - 1) dict.set(PDFName.of('Next'), refs[i + 1]);
+            if (children.length === 0) return;
+            const inside = linkBookmarks(context, dict, refs[i], children);
+            dict.set(PDFName.of('Count'), context.obj(isOpen ? inside : -inside));
+            if (isOpen) visible += inside;
+        });
+        parent.set(PDFName.of('First'), refs[0]);
+        parent.set(PDFName.of('Last'), refs[refs.length - 1]);
+        return visible;
     }
 
     /**
@@ -150,11 +483,12 @@ const MergeEngine = (function() {
     /**
      * Scales every page to fit the target size, centred and without distortion.
      * Landscape pages get a landscape sheet. Pages that already have the size are not touched.
+     * Returns how the others were changed: page ref -> { scale, x, y }
      */
     function fitPages(pdf, targetSize) {
         const { PDFName } = window.PDFLib;
         const [shortSide, longSide] = [...targetSize].sort((a, b) => a - b);
-        const transforms = new Map(); // page ref -> { scale, x, y }
+        const transforms = new Map();
 
         for (const { node, ref } of pdf.getPages()) {
             if (transforms.has(ref)) continue;
@@ -178,6 +512,7 @@ const MergeEngine = (function() {
             transforms.set(ref, transform);
         }
         if (transforms.size > 0) transformAnnotations(pdf, transforms);
+        return transforms;
     }
 
     /**
@@ -262,19 +597,37 @@ const MergeEngine = (function() {
         return { missing, open };
     }
 
+    /** map(value, index) for the numbers of an array that may be nested or indirect */
+    function mapNumbers(context, array, map) {
+        const { PDFArray, PDFNumber } = window.PDFLib;
+        return context.obj(array.asArray().map((item, i) => {
+            const value = context.lookup(item);
+            if (value instanceof PDFArray) return mapNumbers(context, value, map);
+            return value instanceof PDFNumber ? map(value.asNumber(), i) : item;
+        }));
+    }
+
+    /** The same place on a page changed by fitPages */
+    function moveDestination(context, dest, transforms) {
+        const target = transforms.get(dest.get(0));
+        if (!target) return dest;
+        // [page /XYZ left top zoom], [page /FitH top], [page /FitV left], [page /FitR left bottom right top]
+        const axes = { XYZ: 'xy', FitH: 'y', FitBH: 'y', FitV: 'x', FitBV: 'x', FitR: 'xyxy' }[
+            String(dest.get(1)).slice(1)] || '';
+        return mapNumbers(context, dest, (value, i) => {
+            const axis = axes[i - 2];
+            return axis ? value * target.scale + target[axis] : value;
+        });
+    }
+
     /**
      * Moves links, form fields and comments, and the places links jump to, along with the content
      */
     function transformAnnotations(pdf, transforms) {
-        const { PDFName, PDFArray, PDFDict, PDFNumber } = window.PDFLib;
+        const { PDFName, PDFArray, PDFDict } = window.PDFLib;
         const { context } = pdf;
         const name = key => PDFName.of(key);
-        // map(value, index) for the numbers of an array that may be nested or indirect
-        const mapNumbers = (array, map) => context.obj(array.asArray().map((item, i) => {
-            const value = context.lookup(item);
-            if (value instanceof PDFArray) return mapNumbers(value, map);
-            return value instanceof PDFNumber ? map(value.asNumber(), i) : item;
-        }));
+        const acroForm = getAcroForm(pdf);
         const done = new Set();
         const retargeted = new Set();
 
@@ -293,27 +646,24 @@ const MergeEngine = (function() {
                     for (const key of ['Rect', 'QuadPoints', 'Vertices', 'L', 'CL', 'InkList']) {
                         const points = context.lookup(annot.get(name(key)));
                         if (!(points instanceof PDFArray)) continue;
-                        annot.set(name(key), mapNumbers(points, (value, i) => value * scale + (i % 2 ? y : x)));
+                        annot.set(name(key), mapNumbers(context, points, (value, i) => value * scale + (i % 2 ? y : x)));
                     }
                     const inset = context.lookup(annot.get(name('RD')));
-                    if (inset instanceof PDFArray) annot.set(name('RD'), mapNumbers(inset, value => value * scale));
+                    if (inset instanceof PDFArray) annot.set(name('RD'), mapNumbers(context, inset, value => value * scale));
+
+                    // Text typed into a field later has to fit the new size too
+                    const appearance = annot.get(name('Subtype')) === name('Widget') &&
+                        (getFieldEntry(annot, 'DA') || (acroForm && getFieldEntry(acroForm, 'DA')));
+                    if (isText(appearance)) annot.set(name('DA'), changeFont(appearance, (font, size) => [font, size * scale]));
                 }
 
                 const action = context.lookup(annot.get(name('A')));
                 const isGoTo = action instanceof PDFDict && action.get(name('S')) === name('GoTo');
                 const [owner, key] = isGoTo ? [action, name('D')] : [annot, name('Dest')];
                 const dest = context.lookup(owner.get(key));
-                const target = dest instanceof PDFArray && transforms.get(dest.get(0));
-                if (!target || retargeted.has(owner)) continue;
+                if (!(dest instanceof PDFArray) || !transforms.has(dest.get(0)) || retargeted.has(owner)) continue;
                 retargeted.add(owner);
-
-                // [page /XYZ left top zoom], [page /FitH top], [page /FitV left], [page /FitR left bottom right top]
-                const axes = { XYZ: 'xy', FitH: 'y', FitBH: 'y', FitV: 'x', FitBV: 'x', FitR: 'xyxy' }[
-                    String(dest.get(1)).slice(1)] || '';
-                owner.set(key, mapNumbers(dest, (value, i) => {
-                    const axis = axes[i - 2];
-                    return axis ? value * target.scale + target[axis] : value;
-                }));
+                owner.set(key, moveDestination(context, dest, transforms));
             }
         }
     }
