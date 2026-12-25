@@ -275,6 +275,7 @@
         toast.textContent = message;
         
         container.appendChild(toast);
+        if (container.children.length > 3) container.firstElementChild.remove();
         
         setTimeout(function() {
             toast.classList.add('leaving');
