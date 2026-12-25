@@ -33,7 +33,7 @@ test('every script in js/ is loaded by the page', () => {
 
 for (const page of pages) {
     test(`${page}: local files exist and ids are unique`, () => {
-        const html = read(page);
+        const html = read(page).replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/g, '$1'); // Not the code of inline scripts
         const links = [...html.matchAll(/\s(?:src|href)="([^"#?]+)[^"]*"/g)].map(match => match[1])
             .filter(link => !/^([a-z]+:|\/\/)/i.test(link) && !link.includes('$') && link !== '/');
         assert.deepEqual(links.filter(link => !exists(link)), []);
