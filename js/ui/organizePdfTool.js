@@ -151,7 +151,7 @@ const OrganizePdfToolController = (function() {
         try {
             // Load PDF document
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-            pdfDocument = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            pdfDocument = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
             totalPages = pdfDocument.numPages;
             
             pageOrder = [];
@@ -344,7 +344,7 @@ const OrganizePdfToolController = (function() {
         try {
             var { PDFDocument } = window.PDFLib;
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(currentFile);
-            var pdf = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+            var pdf = await PdfLoader.load(arrayBuffer);
             var newPdf = await PDFDocument.create();
 
             for (var i = 0; i < pageOrder.length; i++) {

@@ -207,7 +207,7 @@ function renderNupTool() {
 
         try {
             const buf = await file.arrayBuffer();
-            const doc = await PDFLib.PDFDocument.load(buf, { ignoreEncryption: true });
+            const doc = await PdfLoader.load(buf);
             pageCount = doc.getPageCount();
             document.getElementById('pdfFileSummary').textContent = `${pageCount} pages detected`;
             updateYieldBadge();

@@ -36,7 +36,7 @@ const NupEngine = (function() {
         const onProgress = options.onProgress || function() {};
 
         const arrayBuffer = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
-        const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+        const srcDoc = await PdfLoader.load(arrayBuffer);
         const totalSrcPages = srcDoc.getPageCount();
 
         if (totalSrcPages === 0) {

@@ -16,7 +16,7 @@ const MetadataEngine = (function() {
             throw new Error('PDFLib is not loaded');
         }
 
-        const pdfDoc = await PDFLib.PDFDocument.load(pdfBuffer, { ignoreEncryption: true, updateMetadata: false });
+        const pdfDoc = await PdfLoader.load(pdfBuffer, { updateMetadata: false });
         
         return {
             title: pdfDoc.getTitle() || '',
@@ -71,11 +71,10 @@ const MetadataEngine = (function() {
 
         if (trailer.Info instanceof PDFRef) context.delete(trailer.Info);
         trailer.Info = undefined;
-        // The file ID is part of the decryption key, so an encrypted file has to keep it
-        if (!trailer.Encrypt) trailer.ID = undefined;
+        trailer.ID = undefined;
 
         const reachable = new Set();
-        const pending = [trailer.Root, trailer.Encrypt, trailer.ID];
+        const pending = [trailer.Root];
         while (pending.length) {
             let object = pending.pop();
             if (object instanceof PDFRef) {
@@ -116,7 +115,7 @@ const MetadataEngine = (function() {
             throw new Error('PDFLib is not loaded');
         }
 
-        const pdfDoc = await PDFLib.PDFDocument.load(pdfBuffer, { ignoreEncryption: true, updateMetadata: false });
+        const pdfDoc = await PdfLoader.load(pdfBuffer, { updateMetadata: false });
 
         // Full Anonymization Mode: nothing is written back
         stripEmbeddedMetadata(pdfDoc);

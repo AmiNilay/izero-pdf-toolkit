@@ -59,7 +59,8 @@ const GrayscaleEngine = (function() {
 
         // Load PDF via PDF.js for high-fidelity rasterization
         const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
-        const pdf = await loadingTask.promise;
+        const pdf = await PdfLoader.openWithPdfJs(loadingTask);
+        PdfLoader.notifyRestrictions(pdf);
         const totalPages = pdf.numPages;
 
         // Initialize new PDF via PDFLib

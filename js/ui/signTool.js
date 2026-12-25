@@ -239,7 +239,7 @@ const SignToolController = (function() {
         try {
             const arrayBuffer = await file.arrayBuffer();
             const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-            pdfDoc = await loadingTask.promise;
+            pdfDoc = await PdfLoader.openWithPdfJs(loadingTask);
             totalPages = pdfDoc.numPages;
             currentPage = 1;
 

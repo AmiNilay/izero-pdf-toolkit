@@ -19,7 +19,7 @@ const SignEngine = (function() {
             throw new Error('PDFLib library is not loaded');
         }
 
-        const pdfDoc = await PDFLib.PDFDocument.load(pdfBuffer, { ignoreEncryption: true });
+        const pdfDoc = await PdfLoader.load(pdfBuffer);
         const pages = pdfDoc.getPages();
         const pageIndex = (options.pageNumber || 1) - 1;
 

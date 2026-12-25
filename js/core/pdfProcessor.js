@@ -20,7 +20,7 @@ const PDFProcessor = (function() {
         } = options;
 
         const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdf = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
         const totalPages = pdf.numPages;
         
         // Determine which pages to process
@@ -77,7 +77,7 @@ const PDFProcessor = (function() {
      */
     async function getPDFInfo(file) {
         const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdf = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
         const metadata = await pdf.getMetadata();
         const totalPages = pdf.numPages;
         
@@ -100,7 +100,7 @@ const PDFProcessor = (function() {
         } = options;
 
         const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdf = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
         const totalPages = pdf.numPages;
         const images = [];
 
@@ -222,7 +222,7 @@ const PDFProcessor = (function() {
      */
     async function getPDFPageCount(file) {
         const arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdf = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
         return pdf.numPages;
     }
 

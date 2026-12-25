@@ -60,14 +60,11 @@ const RedactEngine = (function() {
 
         const requested = validateBoxes(boxesByPage);
 
-        const pdfDoc = await PDFLib.PDFDocument.load(rawBytes.slice(), { ignoreEncryption: true, updateMetadata: false });
-        if (pdfDoc.isEncrypted) {
-            throw new Error('This PDF is password protected or has restrictions. Unlock it before redacting.');
-        }
+        const pdfDoc = await PdfLoader.load(rawBytes.slice(), { updateMetadata: false });
 
         const loadingTask = pdfjsLib.getDocument({ data: rawBytes.slice() });
         try {
-            const pdf = await loadingTask.promise;
+            const pdf = await PdfLoader.openWithPdfJs(loadingTask);
             const pages = pdfDoc.getPages();
             if (pdf.numPages !== pages.length) {
                 throw new Error('The page structure of this PDF is damaged, so it cannot be redacted safely');

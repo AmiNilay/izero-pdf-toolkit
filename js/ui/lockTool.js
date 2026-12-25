@@ -168,7 +168,7 @@ const LockToolController = (function() {
         
         try {
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-            pdfDocument = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            pdfDocument = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
             totalPages = pdfDocument.numPages;
             
             var infoDiv = document.getElementById('lockFileInfo');
@@ -376,9 +376,8 @@ const LockToolController = (function() {
 
         try {
             // This now uses the forked pdf-lib-with-encrypt library
-            var { PDFDocument } = window.PDFLib;
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(currentFile);
-            var pdf = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+            var pdf = await PdfLoader.load(arrayBuffer);
             
             var lockedBytes = await encryptPdf(pdf, password, encryptionLevel);
             await verifyLocked(lockedBytes, password, encryptionLevel);
