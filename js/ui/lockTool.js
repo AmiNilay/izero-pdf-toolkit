@@ -61,8 +61,8 @@ const LockToolController = (function() {
                         <span class="material-symbols-outlined">security</span>
                         Encryption Level:
                         <select id="encryptionLevel" class="setting-select">
-                            <option value="128">128-bit (Faster)</option>
-                            <option value="256" selected>256-bit (Stronger)</option>
+                            <option value="128">128-bit AES (Faster)</option>
+                            <option value="256" selected>256-bit AES (Stronger)</option>
                         </select>
                     </label>
                 </div>
@@ -81,7 +81,8 @@ const LockToolController = (function() {
                         <span class="material-symbols-outlined">check_circle</span>
                         <div>
                             <strong>PDF Locked Successfully!</strong>
-                            <p>Password: <strong id="displayPassword"></strong></p>
+                            <p>Password: <strong id="displayPassword" style="text-transform: none;"></strong></p>
+                            <p>Encryption: <span id="displayEncryption"></span></p>
                         </div>
                     </div>
                     <div class="result-actions">
@@ -239,6 +240,101 @@ const LockToolController = (function() {
         }
     }
 
+    // Both ciphers need a PDF 1.7 file. pdf-lib-with-encrypt has no cipher option:
+    // it derives the cipher from the header version, and only the "1.7ext3" version
+    // string (Adobe extension level 3) selects AES-256.
+    const CIPHERS = {
+        128: { label: 'AES 128-bit', minor: 7, V: 4, R: 4, CFM: '/AESV2', keyBytes: 16,
+            maxLength: 32, allowed: /^[\x20-\x7e\u00a1-\u00ff]*$/ },
+        256: { label: 'AES 256-bit', minor: '7ext3', V: 5, R: 5, CFM: '/AESV3', keyBytes: 32,
+            maxLength: 127, allowed: /^[\x20-\x7e]*$/ }
+    };
+
+    // Readers silently ignore anything past maxLength, and disagree on how to encode
+    // characters outside `allowed`, so refuse both rather than save a file that is
+    // weaker than it looks or that the user cannot open again.
+    function getPasswordProblem(password, level) {
+        var cipher = CIPHERS[level];
+        if (!cipher.allowed.test(password)) {
+            return 'Some PDF readers would not accept this password with ' + cipher.label +
+                '. Use only unaccented English letters, numbers and symbols.';
+        }
+        if (password.length > cipher.maxLength) {
+            return cipher.label + ' passwords can have at most ' + cipher.maxLength + ' characters';
+        }
+        return null;
+    }
+
+    async function encryptPdf(pdf, password, level) {
+        var { PDFDict, PDFHeader, PDFName } = window.PDFLib;
+        var context = pdf.context;
+
+        context.header = PDFHeader.forVersion(1, CIPHERS[level].minor);
+        await pdf.encrypt({
+            userPassword: password,
+            ownerPassword: password,
+            permissions: {
+                printing: 'highResolution',
+                modifying: false,
+                copying: false,
+                annotating: false,
+                fillingForms: false,
+                contentExtraction: false,
+                documentAssembly: false,
+                printingLowQuality: false
+            }
+        });
+
+        // "1.7ext3" is not a valid file header; declare the extension in the catalog
+        context.header = PDFHeader.forVersion(1, 7);
+        pdf.catalog.delete(PDFName.of('Version'));
+        if (level === 256) {
+            var extensions = pdf.catalog.lookup(PDFName.of('Extensions'));
+            if (!(extensions instanceof PDFDict)) {
+                extensions = context.obj({});
+                pdf.catalog.set(PDFName.of('Extensions'), extensions);
+            }
+            extensions.set(PDFName.of('ADBE'), context.obj({ BaseVersion: '1.7', ExtensionLevel: 3 }));
+        }
+
+        return pdf.save();
+    }
+
+    // Throws unless the saved file uses the chosen cipher and needs the password
+    async function verifyLocked(bytes, password, level) {
+        var { PDFDocument, PDFName } = window.PDFLib;
+        var expected = CIPHERS[level];
+        var saved = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        var dict = saved.context.lookup(saved.context.trailerInfo.Encrypt);
+        var read = function(source, key) {
+            return source ? saved.context.lookup(source.get(PDFName.of(key))) : undefined;
+        };
+        var filter = read(read(dict, 'CF'), 'StdCF');
+
+        var matches = String(read(dict, 'V')) === String(expected.V) &&
+            String(read(dict, 'R')) === String(expected.R) &&
+            String(read(dict, 'StmF')) === '/StdCF' &&
+            String(read(dict, 'StrF')) === '/StdCF' &&
+            String(read(filter, 'CFM')) === expected.CFM &&
+            String(read(filter, 'Length')) === String(expected.keyBytes);
+        if (!matches) {
+            throw new Error('the saved file does not use ' + expected.label + ', so it was discarded');
+        }
+
+        // PDF.js takes ownership of the buffer it is given, so pass copies
+        var opensWithout = await pdfjsLib.getDocument({ data: bytes.slice() }).promise.then(function(doc) {
+            doc.destroy();
+            return true;
+        }, function() {
+            return false;
+        });
+        if (opensWithout) {
+            throw new Error('the saved file opens without a password, so it was discarded');
+        }
+        var opened = await pdfjsLib.getDocument({ data: bytes.slice(), password: password }).promise;
+        opened.destroy();
+    }
+
     async function lockPDF() {
         if (!currentFile) {
             showToast('warning', 'Please upload a PDF first');
@@ -263,6 +359,17 @@ const LockToolController = (function() {
             return;
         }
 
+        var encryptionLevel = parseInt(document.getElementById('encryptionLevel').value);
+        var passwordProblem = getPasswordProblem(password, encryptionLevel);
+        if (passwordProblem) {
+            showToast('error', passwordProblem);
+            return;
+        }
+
+        // Never leave an earlier result downloadable if this run fails
+        processedPdfBytes = null;
+        document.getElementById('lockResult').style.display = 'none';
+
         var lockBtn = document.getElementById('lockPdfBtn');
         lockBtn.disabled = true;
         lockBtn.textContent = 'Encrypting...';
@@ -273,28 +380,13 @@ const LockToolController = (function() {
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(currentFile);
             var pdf = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
             
-            var encryptionLevel = parseInt(document.getElementById('encryptionLevel').value);
-            
-            await pdf.encrypt({
-                userPassword: password,
-                ownerPassword: password,
-                permissions: {
-                    printing: 'highResolution',
-                    modifying: false,
-                    copying: false,
-                    annotating: false,
-                    fillingForms: false,
-                    contentExtraction: false,
-                    documentAssembly: false,
-                    printingLowQuality: false
-                },
-                encryptionAlgorithm: encryptionLevel === 256 ? 'aes256' : 'aes128'
-            });
-
-            processedPdfBytes = await pdf.save();
+            var lockedBytes = await encryptPdf(pdf, password, encryptionLevel);
+            await verifyLocked(lockedBytes, password, encryptionLevel);
+            processedPdfBytes = lockedBytes;
             
             document.getElementById('lockResult').style.display = 'block';
             document.getElementById('displayPassword').textContent = password;
+            document.getElementById('displayEncryption').textContent = CIPHERS[encryptionLevel].label;
 
             showToast('success', 'PDF locked successfully!');
 
