@@ -281,8 +281,8 @@ const ImageEditorToolController = (function() {
 
         // Calculate crop size
         var size = Math.min(width, height);
-        var x = (width - size) / 2;
-        var y = (height - size) / 2;
+        var x = Math.floor((width - size) / 2);
+        var y = Math.floor((height - size) / 2);
 
         // Create new canvas for cropped image
         var cropCanvas = document.createElement('canvas');
@@ -317,7 +317,7 @@ const ImageEditorToolController = (function() {
 
         } else if (type === 'round') {
             // Round corners
-            var radius = parseInt(document.getElementById('cornerRadius').value) || 30;
+            var radius = Math.min(parseInt(document.getElementById('cornerRadius').value, 10), size / 2);
             cropCanvas.width = width;
             cropCanvas.height = height;
 
@@ -361,7 +361,10 @@ const ImageEditorToolController = (function() {
             return;
         }
 
-        var canvas = CanvasHelpers.imageToCanvas(currentImage);
+        // Start from an empty canvas, or the unflipped image shows through transparent areas
+        var canvas = document.createElement('canvas');
+        canvas.width = currentImage.width;
+        canvas.height = currentImage.height;
         var ctx = canvas.getContext('2d');
 
         if (type === 'horizontal') {
@@ -389,11 +392,23 @@ const ImageEditorToolController = (function() {
         var opacity = parseInt(document.getElementById('watermarkOpacity').value) / 100;
 
         var canvas = CanvasHelpers.imageToCanvas(currentImage);
-        var ctx = canvas.getContext('2d');
+
+        // Draw the text on its own layer, so that the opacity applies once to all of it
+        var layer = document.createElement('canvas');
+        layer.width = canvas.width;
+        layer.height = canvas.height;
+        var ctx = layer.getContext('2d');
 
         // Watermark settings
         var fontSize = Math.min(canvas.width, canvas.height) / 12;
         ctx.font = 'bold ' + fontSize + 'px Inter, Arial, sans-serif';
+
+        // Shrink long text to fit between the margins
+        var fit = canvas.width / (ctx.measureText(text).width + fontSize * 4);
+        if (fit < 1) {
+            fontSize *= fit;
+            ctx.font = 'bold ' + fontSize + 'px Inter, Arial, sans-serif';
+        }
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
@@ -446,7 +461,7 @@ const ImageEditorToolController = (function() {
         ctx.shadowOffsetX = 2;
         ctx.shadowOffsetY = 2;
 
-        ctx.fillStyle = 'rgba(255, 255, 255, ' + opacity + ')';
+        ctx.fillStyle = '#fff';
         ctx.fillText(text, x, y);
 
         // Draw outline for better visibility
@@ -456,8 +471,11 @@ const ImageEditorToolController = (function() {
         ctx.strokeText(text, x, y);
 
         // Draw again on top
-        ctx.fillStyle = 'rgba(255, 255, 255, ' + opacity + ')';
         ctx.fillText(text, x, y);
+
+        var canvasCtx = canvas.getContext('2d');
+        canvasCtx.globalAlpha = opacity;
+        canvasCtx.drawImage(layer, 0, 0);
 
         currentImage = canvas;
         updatePreview(canvas);

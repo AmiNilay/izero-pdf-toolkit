@@ -112,13 +112,11 @@ const RotateImageToolController = (function() {
         });
 
         document.getElementById('flipHBtn').addEventListener('click', function() {
-            flipH *= -1;
-            draw();
+            flip(true);
         });
 
         document.getElementById('flipVBtn').addEventListener('click', function() {
-            flipV *= -1;
-            draw();
+            flip(false);
         });
 
         document.getElementById('resetRotateBtn').addEventListener('click', function() {
@@ -130,6 +128,19 @@ const RotateImageToolController = (function() {
         });
 
         document.getElementById('downloadRotateImgBtn').addEventListener('click', download);
+    }
+
+    /**
+     * Flip as seen on screen: the flip is drawn before the rotation, so the axes swap on a quarter turn
+     */
+    function flip(horizontal) {
+        if (Math.abs(currentRotation) % 180 === 90) horizontal = !horizontal;
+        if (horizontal) {
+            flipH *= -1;
+        } else {
+            flipV *= -1;
+        }
+        draw();
     }
 
     function loadImage(file) {

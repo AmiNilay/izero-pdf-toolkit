@@ -110,7 +110,6 @@ const CropToolController = (function() {
         const applyBtn = document.getElementById('applyCropBtn');
         const resetBtn = document.getElementById('resetCropBtn');
         const downloadBtn = document.getElementById('downloadCropBtn');
-        const canvas = document.getElementById('cropCanvas');
         
         // Coordinate inputs
         const xInput = document.getElementById('cropX');
@@ -170,46 +169,49 @@ const CropToolController = (function() {
         // Coordinate inputs
         if (xInput && yInput && widthInput && heightInput) {
             const updateCrop = function() {
-                const x = parseInt(xInput.value) || 0;
-                const y = parseInt(yInput.value) || 0;
-                const w = parseInt(widthInput.value) || 100;
-                const h = parseInt(heightInput.value) || 100;
-                if (currentImage && canvas && typeof CropEngine.setCropFromCoordinates === 'function') {
-                    CropEngine.setCropFromCoordinates(x, y, w, h);
-                }
+                if (!currentImage) return;
+                const value = (input, fallback) => {
+                    const n = parseInt(input.value, 10);
+                    return isNaN(n) ? fallback : n;
+                };
+                CropEngine.setCropFromCoordinates(
+                    value(xInput, 0),
+                    value(yInput, 0),
+                    value(widthInput, currentImage.width),
+                    value(heightInput, currentImage.height),
+                    this === heightInput
+                );
             };
 
-            xInput.addEventListener('change', updateCrop);
-            yInput.addEventListener('change', updateCrop);
-            widthInput.addEventListener('change', function() {
-                if (aspectLock && aspectLock.checked) {
-                    // Maintain aspect ratio
-                    const ratio = parseInt(widthInput.value) / parseInt(heightInput.value);
-                    // This would need to be implemented
-                }
-                updateCrop();
+            [xInput, yInput, widthInput, heightInput].forEach(function(input) {
+                input.addEventListener('change', updateCrop);
             });
-            heightInput.addEventListener('change', function() {
-                if (aspectLock && aspectLock.checked) {
-                    // Maintain aspect ratio
-                }
-                updateCrop();
+        }
+
+        // Aspect ratio lock
+        if (aspectLock) {
+            aspectLock.addEventListener('change', function() {
+                if (currentImage) CropEngine.setAspectLock(this.checked);
             });
         }
 
         // Show grid
         if (showGrid) {
             showGrid.addEventListener('change', function() {
-                if (this.checked) {
-                    drawGrid();
-                } else {
-                    // Redraw without grid
-                    if (currentImage) {
-                        CropEngine.initCrop(canvas, currentImage);
-                    }
-                }
+                CropEngine.setGridVisible(this.checked);
             });
         }
+    }
+
+    /**
+     * Keep the number fields in step with the selection (whole image if there is none)
+     */
+    function syncInputs(rect) {
+        const r = rect || { x: 0, y: 0, width: currentImage.width, height: currentImage.height };
+        document.getElementById('cropX').value = r.x;
+        document.getElementById('cropY').value = r.y;
+        document.getElementById('cropWidth').value = r.width;
+        document.getElementById('cropHeight').value = r.height;
     }
 
     /**
@@ -220,7 +222,9 @@ const CropToolController = (function() {
             currentImage = await FileHelpers.loadImage(file);
             const canvas = document.getElementById('cropCanvas');
             if (canvas) {
-                CropEngine.initCrop(canvas, currentImage);
+                CropEngine.initCrop(canvas, currentImage, syncInputs);
+                CropEngine.setAspectLock(document.getElementById('aspectLock').checked);
+                CropEngine.setGridVisible(document.getElementById('showGrid').checked);
                 
                 // Show workspace and settings
                 document.querySelector('.crop-workspace').style.display = 'block';
@@ -244,35 +248,6 @@ const CropToolController = (function() {
         } catch (error) {
             console.error('Error loading image:', error);
             showToast('error', 'Failed to load image: ' + error.message);
-        }
-    }
-
-    /**
-     * Draw grid overlay
-     */
-    function drawGrid() {
-        const canvas = document.getElementById('cropCanvas');
-        if (!canvas || !currentImage) return;
-        const ctx = canvas.getContext('2d');
-        const rect = CropEngine.getCropCoordinates();
-        if (rect) {
-            const { x, y, width, height } = rect;
-            const gridSize = 20;
-            // Draw grid lines
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-            ctx.lineWidth = 1;
-            for (let gx = x; gx < x + width; gx += gridSize) {
-                ctx.beginPath();
-                ctx.moveTo(gx, y);
-                ctx.lineTo(gx, y + height);
-                ctx.stroke();
-            }
-            for (let gy = y; gy < y + height; gy += gridSize) {
-                ctx.beginPath();
-                ctx.moveTo(x, gy);
-                ctx.lineTo(x + width, gy);
-                ctx.stroke();
-            }
         }
     }
 
@@ -310,8 +285,7 @@ const CropToolController = (function() {
      */
     function resetCrop() {
         if (currentImage) {
-            const canvas = document.getElementById('cropCanvas');
-            CropEngine.initCrop(canvas, currentImage);
+            CropEngine.resetCrop();
             document.getElementById('cropPreview').style.display = 'none';
             document.getElementById('downloadCropBtn').disabled = true;
             croppedCanvas = null;
