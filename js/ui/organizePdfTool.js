@@ -10,7 +10,11 @@ const OrganizePdfToolController = (function() {
     var pageOrder = [];
     var dragIndex = null;
     var pdfDocument = null;
-    var pageThumbnails = [];
+    var pageThumbnails = []; // One canvas per original page
+    var organizedPdf = null;
+    var page = null;         // This visit's markup, detached once the user opens another tool
+    var isOrganizing = false;
+    var inputVersion = 0;    // Goes up when the file or the page order changes
 
     function render() {
         var container = document.getElementById('toolContent');
@@ -38,7 +42,7 @@ const OrganizePdfToolController = (function() {
                     <label>
                         <span class="material-symbols-outlined">reorder</span>
                         Page Order:
-                        <span class="hint-text">Drag pages to reorder, click × to delete</span>
+                        <span class="hint-text">Drag pages or use the arrows to reorder, click × to delete</span>
                     </label>
                 </div>
 
@@ -85,7 +89,37 @@ const OrganizePdfToolController = (function() {
             </div>
         `;
 
+        page = container.querySelector('.tool-page');
+        isOrganizing = false;
+        resetFile();
         attachEvents();
+    }
+
+    /** The organized PDF no longer matches what is on screen */
+    function clearResult() {
+        inputVersion++;
+        organizedPdf = null;
+        document.getElementById('organizeResult').style.display = 'none';
+    }
+
+    function resetFile() {
+        clearResult();
+        currentFile = null;
+        pdfDocument = null;
+        totalPages = 0;
+        pageOrder = [];
+        pageThumbnails = [];
+        dragIndex = null;
+        document.getElementById('pageOrganizer').innerHTML = '';
+        document.getElementById('organizeFileInfo').style.display = 'none';
+        updateButtons();
+    }
+
+    function updateButtons() {
+        document.getElementById('organizeApplyBtn').disabled = isOrganizing || !pdfDocument;
+        ['organizeDuplicateBtn', 'organizeReverseBtn', 'organizeResetBtn'].forEach(function(id) {
+            document.getElementById(id).disabled = !pdfDocument;
+        });
     }
 
     function attachEvents() {
@@ -100,7 +134,9 @@ const OrganizePdfToolController = (function() {
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
                 var file = this.files[0];
-                if (file && Validators.isPDF(file)) {
+                this.value = ''; // So the same file can be picked again
+                if (!file) return;
+                if (Validators.isPDF(file)) {
                     handleFile(file);
                 } else {
                     showToast('error', 'Please upload a valid PDF');
@@ -132,14 +168,7 @@ const OrganizePdfToolController = (function() {
         if (reverseBtn) reverseBtn.addEventListener('click', reversePages);
         if (resetBtn) resetBtn.addEventListener('click', resetOrder);
         if (organizeAgainBtn) {
-            organizeAgainBtn.addEventListener('click', function() {
-                document.getElementById('organizeResult').style.display = 'none';
-                document.getElementById('pageOrganizer').innerHTML = '';
-                pageOrder = [];
-                pageThumbnails = [];
-                pdfDocument = null;
-                currentFile = null;
-            });
+            organizeAgainBtn.addEventListener('click', resetFile);
         }
 
         var downloadBtn = document.getElementById('organizeDownloadBtn');
@@ -147,15 +176,19 @@ const OrganizePdfToolController = (function() {
     }
 
     async function handleFile(file) {
-        currentFile = file;
+        var visit = page;
+        resetFile();
+        var version = inputVersion;
         try {
             // Load PDF document
             var arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
-            pdfDocument = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
+            var loadedPdf = await PdfLoader.openWithPdfJs(pdfjsLib.getDocument({ data: arrayBuffer }));
+            // Another file was picked, or the tool was left, in the meantime
+            if (!visit.isConnected || version !== inputVersion) return;
+            currentFile = file;
+            pdfDocument = loadedPdf;
             totalPages = pdfDocument.numPages;
             
-            pageOrder = [];
-            pageThumbnails = [];
             for (var i = 0; i < totalPages; i++) {
                 pageOrder.push(i);
             }
@@ -167,35 +200,44 @@ const OrganizePdfToolController = (function() {
                 details.textContent = ' ' + file.name + ' (' + totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
-            document.getElementById('organizeApplyBtn').disabled = false;
-            document.getElementById('organizeResult').style.display = 'none';
-
-            await renderOrganizer();
+            updateButtons();
+            renderOrganizer();
             showToast('success', 'Loaded PDF with ' + totalPages + ' pages');
         } catch (error) {
+            if (!visit.isConnected || version !== inputVersion) return;
             console.error('Error reading PDF:', error);
             showToast('error', 'Failed to read PDF: ' + error.message);
         }
     }
 
+    /** Call after every change of pageOrder */
     async function renderOrganizer() {
         var container = document.getElementById('pageOrganizer');
         if (!container) return;
+
+        clearResult();
+        var version = inputVersion;
 
         var html = '<div class="organizer-grid">';
         for (var i = 0; i < pageOrder.length; i++) {
             var pageNum = pageOrder[i] + 1;
             html += `
-                <div class="organizer-item" data-index="${i}" data-page="${pageOrder[i]}">
+                <div class="organizer-item" data-index="${i}" data-page="${pageOrder[i]}" role="group" aria-label="Position ${i + 1}: page ${pageNum}">
                     <div class="organizer-preview">
-                        <canvas id="organizer-canvas-${i}" class="page-canvas"></canvas>
+                        <canvas id="organizer-canvas-${i}" class="page-canvas" style="max-width: 100%;"></canvas>
                         <div class="organizer-overlay">
                             <span class="organizer-number">${pageNum}</span>
                         </div>
                     </div>
                     <div class="organizer-actions">
-                        <span class="organizer-handle material-symbols-outlined">drag_handle</span>
-                        <button class="organizer-delete" data-index="${i}" title="Delete page">
+                        <button class="organizer-move" data-index="${i}" data-step="-1" title="Move earlier" aria-label="Move page ${pageNum} earlier" ${i === 0 ? 'disabled' : ''}>
+                            <span class="material-symbols-outlined">arrow_back</span>
+                        </button>
+                        <span class="organizer-handle material-symbols-outlined" style="touch-action: none;" aria-hidden="true">drag_handle</span>
+                        <button class="organizer-move" data-index="${i}" data-step="1" title="Move later" aria-label="Move page ${pageNum} later" ${i === pageOrder.length - 1 ? 'disabled' : ''}>
+                            <span class="material-symbols-outlined">arrow_forward</span>
+                        </button>
+                        <button class="organizer-delete" data-index="${i}" title="Delete page" aria-label="Delete page ${pageNum}">
                             <span class="material-symbols-outlined">close</span>
                         </button>
                     </div>
@@ -205,16 +247,35 @@ const OrganizePdfToolController = (function() {
         html += '</div>';
         container.innerHTML = html;
 
-        // Render page thumbnails
-        for (var i = 0; i < pageOrder.length; i++) {
-            await renderPageThumbnail(i, pageOrder[i]);
-        }
-
         // Attach delete events
         container.querySelectorAll('.organizer-delete').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 var index = parseInt(this.dataset.index);
                 deletePage(index);
+            });
+        });
+
+        // Attach move events
+        container.querySelectorAll('.organizer-move').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var index = parseInt(this.dataset.index);
+                var step = parseInt(this.dataset.step);
+                movePage(index, index + step);
+
+                // Stay on the moved page, so it can be moved again right away
+                var buttons = container.querySelectorAll('.organizer-move[data-index="' + (index + step) + '"]');
+                var button = buttons[step < 0 ? 0 : 1];
+                (button.disabled ? buttons[step < 0 ? 1 : 0] : button).focus();
+            });
+        });
+
+        // Browsers have no drag events for touch: drag by the handle instead
+        container.querySelectorAll('.organizer-handle').forEach(function(handle) {
+            handle.addEventListener('pointerup', function(e) {
+                if (e.pointerType === 'mouse') return;
+                var under = document.elementFromPoint(e.clientX, e.clientY);
+                var target = under && under.closest('.organizer-item');
+                if (target) movePage(parseInt(this.closest('.organizer-item').dataset.index), parseInt(target.dataset.index));
             });
         });
 
@@ -227,16 +288,29 @@ const OrganizePdfToolController = (function() {
             item.addEventListener('drop', drop);
             item.addEventListener('dragend', dragEnd);
         });
+
+        // Render page thumbnails
+        for (var i = 0; i < pageOrder.length; i++) {
+            await renderPageThumbnail(i, pageOrder[i]);
+            if (version !== inputVersion || !container.isConnected) return;
+        }
     }
 
     async function renderPageThumbnail(index, pageNum) {
         if (!pdfDocument) return;
         
         try {
-            var canvas = document.getElementById('organizer-canvas-' + index);
-            if (!canvas) return;
+            var target = document.getElementById('organizer-canvas-' + index);
+            if (!target) return;
+
+            if (pageThumbnails[pageNum]) {
+                drawThumbnail(target, pageThumbnails[pageNum]);
+                return;
+            }
             
+            var thumbnails = pageThumbnails;
             var page = await pdfDocument.getPage(pageNum + 1);
+            var canvas = document.createElement('canvas');
             var ctx = canvas.getContext('2d');
             
             // Render at smaller scale for thumbnail
@@ -251,10 +325,25 @@ const OrganizePdfToolController = (function() {
             
             await page.render(renderContext).promise;
             page.cleanup();
+
+            thumbnails[pageNum] = canvas;
+            drawThumbnail(target, canvas);
             
         } catch (error) {
             console.error('Error rendering thumbnail:', error);
         }
+    }
+
+    function drawThumbnail(target, source) {
+        target.width = source.width;
+        target.height = source.height;
+        target.getContext('2d').drawImage(source, 0, 0);
+    }
+
+    function movePage(from, to) {
+        if (from === to) return;
+        pageOrder.splice(to, 0, pageOrder.splice(from, 1)[0]);
+        renderOrganizer(); // No message: on a phone, one per move would cover the pages
     }
 
     function deletePage(index) {
@@ -286,17 +375,13 @@ const OrganizePdfToolController = (function() {
     function drop(e) {
         e.preventDefault();
         var targetIndex = parseInt(this.dataset.index);
-        if (dragIndex !== targetIndex) {
-            var item = pageOrder.splice(dragIndex, 1)[0];
-            pageOrder.splice(targetIndex, 0, item);
-            renderOrganizer();
-            showToast('info', 'Pages reordered. Click "Apply Changes" to save.');
-        }
+        if (dragIndex !== null) movePage(dragIndex, targetIndex);
         this.style.borderColor = '';
         dragIndex = null;
     }
 
     function dragEnd(e) {
+        dragIndex = null;
         this.style.opacity = '1';
         document.querySelectorAll('.organizer-item').forEach(function(el) {
             el.style.borderColor = '';
@@ -338,58 +423,72 @@ const OrganizePdfToolController = (function() {
         }
 
         var applyBtn = document.getElementById('organizeApplyBtn');
-        applyBtn.disabled = true;
+        var visit = page;
+        clearResult();
+        var version = inputVersion;
+        var file = currentFile;
+        var order = pageOrder.slice();
+        var originalPages = totalPages;
+        isOrganizing = true;
+        updateButtons();
         applyBtn.textContent = 'Processing...';
 
         try {
             var { PDFDocument } = window.PDFLib;
-            var arrayBuffer = await FileHelpers.readAsArrayBuffer(currentFile);
+            var arrayBuffer = await FileHelpers.readAsArrayBuffer(file);
             var pdf = await PdfLoader.load(arrayBuffer);
             var newPdf = await PDFDocument.create();
 
-            for (var i = 0; i < pageOrder.length; i++) {
-                var [page] = await newPdf.copyPages(pdf, [pageOrder[i]]);
-                newPdf.addPage(page);
+            for (var i = 0; i < order.length; i++) {
+                var [copiedPage] = await newPdf.copyPages(pdf, [order[i]]);
+                if (!visit.isConnected || version !== inputVersion) break;
+                newPdf.addPage(copiedPage);
                 
-                var progress = (i + 1) / pageOrder.length * 100;
-                window.showProgress(true, progress, 'Processing page ' + (i + 1) + '/' + pageOrder.length);
+                var progress = (i + 1) / order.length * 100;
+                window.showProgress(true, progress, 'Processing page ' + (i + 1) + '/' + order.length);
             }
 
-            window.showProgress(false);
-            
             var pdfBytes = await newPdf.save();
+            if (!visit.isConnected) return;
+            if (version !== inputVersion) {
+                showToast('info', 'The file or page order changed. Apply the changes again.');
+                return;
+            }
             var blob = new Blob([pdfBytes], { type: 'application/pdf' });
-            var filename = FileHelpers.getFileNameWithoutExtension(currentFile.name) + '_organized.pdf';
+            var filename = FileHelpers.getFileNameWithoutExtension(file.name) + '_organized.pdf';
 
-            window._organizedPdf = {
+            organizedPdf = {
                 blob: blob,
-                filename: filename,
-                pages: pageOrder.length,
-                originalPages: totalPages
+                filename: filename
             };
 
             document.getElementById('organizeResult').style.display = 'block';
             document.getElementById('organizeInfo').textContent = 
-                'Organized ' + pageOrder.length + ' pages (original: ' + totalPages + ' pages)';
+                'Organized ' + order.length + ' pages (original: ' + originalPages + ' pages)';
 
             showToast('success', 'PDF organized successfully!');
 
         } catch (error) {
+            if (!visit.isConnected) return;
             console.error('Organization error:', error);
             showToast('error', 'Failed to organize PDF: ' + error.message);
         } finally {
-            applyBtn.disabled = false;
-            applyBtn.textContent = 'Apply Changes';
+            if (visit.isConnected) {
+                window.showProgress(false);
+                isOrganizing = false;
+                updateButtons();
+                applyBtn.textContent = 'Apply Changes';
+            }
         }
     }
 
     function downloadOrganized() {
-        if (!window._organizedPdf) {
+        if (!organizedPdf) {
             showToast('warning', 'Please organize the PDF first');
             return;
         }
 
-        DownloadHelpers.downloadBlob(window._organizedPdf.blob, window._organizedPdf.filename);
+        DownloadHelpers.downloadBlob(organizedPdf.blob, organizedPdf.filename);
         showToast('success', 'Organized PDF downloaded');
     }
 
