@@ -9,6 +9,8 @@ const CompressToolController = (function() {
     let compressedResult = null;
     let currentFileType = null;
     let isCompressing = false;
+    let isChecking = false;
+    let isSigned = false;
     let page = null;
     let inputVersion = 0;
 
@@ -30,6 +32,8 @@ const CompressToolController = (function() {
         currentFile = null;
         currentFileType = null;
         isCompressing = false;
+        isChecking = false;
+        isSigned = false;
 
         var presetButtons = SIZE_PRESETS.map(function(preset) {
             return '<button type="button" class="btn btn-secondary btn-sm size-preset-btn" data-size="' + preset.value + '" aria-pressed="false">' + preset.label + '</button>';
@@ -120,6 +124,11 @@ const CompressToolController = (function() {
                     </div>
                 </div>
 
+                <div data-slot="options" class="note" id="compressSignedWarning" role="alert" style="display: none;">
+                    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                    <p><strong>This PDF is digitally signed.</strong> Compressing changes the file, so the digital signature will no longer be valid. You can still go on, but keep the original.</p>
+                </div>
+
                 <button type="button" class="btn btn-primary" id="compressBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">compress</span> Compress</button>
 
                 <div class="progress-container" role="status">
@@ -165,6 +174,12 @@ const CompressToolController = (function() {
         compressedResult = null;
         document.getElementById('compressResult').style.display = 'none';
         document.getElementById('compressPreview').style.display = 'none';
+        updateSignedWarning();
+    }
+
+    /** Once there is a result, its note tells what happened to the signature */
+    function updateSignedWarning() {
+        document.getElementById('compressSignedWarning').style.display = isSigned && !compressedResult ? '' : 'none';
     }
 
     /** Show only the settings that do something for the type of file */
@@ -331,7 +346,9 @@ const CompressToolController = (function() {
         }
         currentFile = file;
         currentFileType = isPDF ? 'pdf' : 'image';
-        document.getElementById('compressBtn').disabled = isCompressing;
+        isSigned = false;
+        isChecking = isPDF;
+        document.getElementById('compressBtn').disabled = isCompressing || isChecking;
         var infoDiv = document.getElementById('compressFileInfo');
         var details = document.getElementById('compressFileDetails');
         if (infoDiv && details) {
@@ -341,10 +358,28 @@ const CompressToolController = (function() {
         clearResult();
         updateControls();
         showToast('success', 'Loaded ' + file.name);
+        if (isPDF) checkSignature(file);
+    }
+
+    /** Compressing has to wait for this, so that the warning is seen in time */
+    async function checkSignature(file) {
+        var visit = page;
+        var signed = false;
+        try {
+            signed = await CompressEngine.isSigned(file);
+        } catch (error) {
+            // Compressing shows what is wrong with the file
+            console.warn('Could not look for a signature:', error);
+        }
+        if (!visit.isConnected || file !== currentFile) return;
+        isSigned = signed;
+        isChecking = false;
+        document.getElementById('compressBtn').disabled = isCompressing;
+        updateSignedWarning();
     }
 
     async function compressFile() {
-        if (!currentFile || isCompressing) return;
+        if (!currentFile || isCompressing || isChecking) return;
         var file = currentFile;
         var isPDF = currentFileType === 'pdf';
         var activeMode = document.querySelector('.compression-mode.active');
@@ -412,7 +447,7 @@ const CompressToolController = (function() {
             if (visit.isConnected) {
                 window.showProgress(false);
                 isCompressing = false;
-                compressBtn.disabled = false;
+                compressBtn.disabled = isChecking;
                 compressBtn.innerHTML = buttonHtml;
             }
         }
@@ -424,6 +459,7 @@ const CompressToolController = (function() {
             : 'Larger by ' + (-result.reduction).toFixed(1) + '%';
         var percent = result.compressedSize / result.originalSize * 100;
         document.getElementById('compressResult').style.display = 'block';
+        updateSignedWarning();
         document.getElementById('originalSizeDisplay').textContent = FileHelpers.formatFileSize(result.originalSize);
         document.getElementById('compressedSizeDisplay').textContent = FileHelpers.formatFileSize(result.compressedSize);
         document.getElementById('compressionReduction').textContent = change;
