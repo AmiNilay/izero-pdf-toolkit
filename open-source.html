@@ -4,126 +4,123 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Open Source - iZeroPDF</title>
-    <link rel="stylesheet" href="css/main.css">
-    <link rel="stylesheet" href="css/theme-light.css" id="themeStyles">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <meta name="description" content="iZeroPDF is open source. See what it is built with and how to help.">
+    <meta name="theme-color" content="#F6F9FF">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon_io/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/favicon_io/apple-touch-icon.png">
+    <!-- Set the theme before anything is drawn, so the page never flashes the wrong one -->
+    <script>
+        (function() {
+            var theme = null;
+            try { theme = localStorage.getItem('izero-pdf-theme'); } catch (e) {}
+            if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="preload" href="assets/fonts/izero-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+    <link rel="stylesheet" href="css/base.css?v=2.6.0">
+    <link rel="stylesheet" href="css/pages.css?v=2.6.0">
 </head>
 <body>
-    <nav class="navbar" id="navbar">
-        <div class="nav-container">
-            <a href="/" class="nav-brand">
-                <img src="assets/icons/logo-light.png" alt="iZeroPDF Logo" class="logo logo-light">
-                <img src="assets/icons/logo-dark.png" alt="iZeroPDF Logo" class="logo logo-dark">
-                <span class="brand-text">iZeroPDF</span>
-                <span class="offline-badge"><span class="dot"></span> Offline</span>
-            </a>
-            <div class="nav-controls">
-                <button class="theme-btn" id="themeToggle" aria-label="Toggle theme">
-                    <span class="material-symbols-outlined">dark_mode</span>
-                </button>
-            </div>
-        </div>
-    </nav>
+    <a class="skip" href="#main">Skip to the text</a>
 
-    <main class="container">
-        <div class="page-content">
-            <div class="page-header">
-                <span class="page-icon material-symbols-outlined">code</span>
-                <h1>Open Source</h1>
-                <p>iZeroPDF is proudly open source. Contribute, audit, and improve.</p>
+    <!-- Icon sprite. Colours come from the category classes in css/tokens.css -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <linearGradient id="gorg" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#4E93FF"/><stop offset="1" stop-color="#0A4FF0"/></linearGradient>
+            <linearGradient id="gcon" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#1CC9B6"/><stop offset="1" stop-color="#00807F"/></linearGradient>
+            <linearGradient id="gshr" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFB03A"/><stop offset="1" stop-color="#F06A00"/></linearGradient>
+            <linearGradient id="gpro" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FF5C88"/><stop offset="1" stop-color="#DB0E4B"/></linearGradient>
+            <linearGradient id="gimg" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#957BFF"/><stop offset="1" stop-color="#5A38EA"/></linearGradient>
+            <linearGradient id="paper" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#E6EAFB"/></linearGradient>
+        </defs>
+        <symbol id="i-flatten-pdf" viewBox="0 0 48 48"><path class="i-b" d="M22.2 5.800a4 4 0 0 1 3.6 0l15 7.700a2.6 2.6 0 0 1 0 4.600l-15 7.700a4 4 0 0 1-3.6 0l-15-7.700a2.6 2.6 0 0 1 0-4.600z"/><path class="i-f" d="M22.2 21.800a4 4 0 0 1 3.6 0l15 7.700a2.6 2.6 0 0 1 0 4.600l-15 7.700a4 4 0 0 1-3.6 0l-15-7.700a2.6 2.6 0 0 1 0-4.600z"/><path class="i-sw" d="M18.5 31.800l4 3 7.5-5.5"/></symbol>
+    </svg>
+
+    <div class="band" aria-hidden="true"></div>
+
+    <header class="top wrap" id="navbar">
+        <a class="brand" href="./">
+            <img class="logo-light" src="assets/img/logo-light.webp" alt="" width="36" height="32">
+            <img class="logo-dark" src="assets/img/logo-dark.webp" alt="" width="36" height="32">
+            iZeroPDF
+        </a>
+        <nav aria-label="Tool groups">
+            <a href="./#organize">Organize</a>
+            <a href="./#convert">Convert</a>
+            <a href="./#shrink">Shrink and print</a>
+            <a href="./#protect">Protect</a>
+            <a href="./#images">Images</a>
+        </nav>
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="Switch between light and dark theme">
+            <svg class="ui moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11z"/></svg>
+            <svg class="ui sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        </button>
+    </header>
+
+    <main class="wrap shr" id="main" tabindex="-1">
+        <div class="ttl">
+            <svg class="ic" aria-hidden="true"><use href="#i-flatten-pdf"/></svg>
+            <div>
+                <a class="back" href="./"><svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All tools</a>
+                <h1>Open source</h1>
             </div>
-            
-            <div class="page-body">
-                <section class="opensource-section">
-                    <h2>Why Open Source?</h2>
-                    <p>We believe in transparency and community-driven development. By making iZeroPDF open source, we ensure:</p>
+            <p class="about">Read it, check it, change it. All of the code is public.</p>
+        </div>
+
+        <div class="paper">
+            <p class="big">You do not have to take our word for anything on this site. The code is there to read.</p>
+            <section class="part">
+                <h2>What that gives you</h2>
+                <div>
                     <ul>
-                        <li><strong>Transparency</strong> - Anyone can audit the code</li>
-                        <li><strong>Security</strong> - Community-driven security reviews</li>
-                        <li><strong>Innovation</strong> - Contributions from developers worldwide</li>
-                        <li><strong>Trust</strong> - You know exactly what the code does</li>
+                    <li><strong>Proof.</strong> Anyone can check that files are not uploaded.</li>
+                    <li><strong>Control.</strong> You can run your own copy, or change it.</li>
+                    <li><strong>Better tools.</strong> Anyone can report a problem or send a fix.</li>
                     </ul>
-                </section>
-                
-                <section class="opensource-section">
-                    <h2>Technologies Used</h2>
-                    <div class="tech-grid">
-                        <div class="tech-item">
-                            <span class="tech-icon material-symbols-outlined">picture_as_pdf</span>
-                            <span>PDF.js</span>
-                            <span class="tech-desc">PDF rendering</span>
-                        </div>
-                        <div class="tech-item">
-                            <span class="tech-icon material-symbols-outlined">merge</span>
-                            <span>PDF-Lib</span>
-                            <span class="tech-desc">PDF manipulation</span>
-                        </div>
-                        <div class="tech-item">
-                            <span class="tech-icon material-symbols-outlined">image</span>
-                            <span>jsPDF</span>
-                            <span class="tech-desc">PDF generation</span>
-                        </div>
-                        <div class="tech-item">
-                            <span class="tech-icon material-symbols-outlined">folder_zip</span>
-                            <span>JSZip</span>
-                            <span class="tech-desc">ZIP creation</span>
-                        </div>
-                        <div class="tech-item">
-                            <span class="tech-icon material-symbols-outlined">save</span>
-                            <span>FileSaver.js</span>
-                            <span class="tech-desc">File downloads</span>
-                        </div>
-                        <div class="tech-item">
-                            <span class="tech-icon material-symbols-outlined">palette</span>
-                            <span>Swiss Minimalist</span>
-                            <span class="tech-desc">Design system</span>
-                        </div>
-                    </div>
-                </section>
-                
-                <section class="opensource-section">
-                    <h2>Contribute</h2>
-                    <p>We welcome contributions! Here's how you can help:</p>
-                    <ul>
-                        <li>Report bugs and issues</li>
-                        <li>Suggest new features</li>
-                        <li>Submit pull requests</li>
-                        <li>Improve documentation</li>
-                        <li>Translate the app</li>
-                    </ul>
-                    <a href="https://github.com/AmiNilay/izero-pdf-toolkit" target="_blank" class="btn btn-primary" style="margin-top:12px;">
-                        <span class="material-symbols-outlined">open_in_new</span> View on GitHub
-                    </a>
-                </section>
-            </div>
+                </div>
+            </section>
+            <section class="part">
+                <h2>Built with</h2>
+                <ul class="libs">
+                    <li><a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener"><b>PDF.js</b><span>Shows and reads PDF pages</span><small>Apache 2.0</small></a></li>
+                    <li><a href="https://github.com/Hopding/pdf-lib" target="_blank" rel="noopener"><b>pdf-lib</b><span>Builds, edits and locks PDFs</span><small>MIT</small></a></li>
+                    <li><a href="https://github.com/parallax/jsPDF" target="_blank" rel="noopener"><b>jsPDF</b><span>Makes new PDFs</span><small>MIT</small></a></li>
+                    <li><a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener"><b>Tesseract.js</b><span>Reads text in scans</span><small>Apache 2.0</small></a></li>
+                    <li><a href="https://github.com/Stuk/jszip" target="_blank" rel="noopener"><b>JSZip</b><span>Packs files into a ZIP</span><small>MIT or GPLv3</small></a></li>
+                    <li><a href="https://github.com/eligrey/FileSaver.js" target="_blank" rel="noopener"><b>FileSaver.js</b><span>Saves files</span><small>MIT</small></a></li>
+                    <li><a href="https://github.com/github/mona-sans" target="_blank" rel="noopener"><b>Mona Sans</b><span>The typeface, as a smaller copy</span><small>SIL OFL 1.1</small></a></li>
+                    <li><a href="https://github.com/google/material-design-icons" target="_blank" rel="noopener"><b>Material Symbols</b><span>Small icons</span><small>Apache 2.0</small></a></li>
+                </ul>
+            </section>
+            <section class="part">
+                <h2>Help out</h2>
+                <div>
+                    <p>Report a bug, suggest a feature, improve the documentation or send a pull request. All of it is welcome.</p>
+                    <p class="acts"><a href="https://github.com/AmiNilay/izero-pdf-toolkit" target="_blank" rel="noopener" class="btn btn-primary">View on GitHub<svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg></a> <a href="https://github.com/AmiNilay/izero-pdf-toolkit/issues" target="_blank" rel="noopener" class="btn btn-secondary">Report a bug<svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg></a></p>
+                </div>
+            </section>
         </div>
     </main>
 
     <footer class="footer">
-        <div class="footer-content">
-            <div class="footer-brand">
-                <img src="assets/icons/logo-light.png" alt="iZeroPDF Logo" class="footer-logo footer-logo-light">
-                <img src="assets/icons/logo-dark.png" alt="iZeroPDF Logo" class="footer-logo footer-logo-dark">
-                <span class="footer-brand-text">iZeroPDF</span>
+        <div class="footer-in wrap">
+            <p class="footer-line">Your files stay on your device. No data is ever uploaded.</p>
+            <div class="footer-bar">
+                <a class="brand" href="./"><img src="assets/img/logo-dark.webp" alt="" width="36" height="32">iZeroPDF</a>
                 <span class="footer-version">v2.5.0</span>
+                <nav class="footer-links" aria-label="About iZeroPDF">
+                    <a class="footer-link" href="privacy.html">Privacy</a>
+                    <a class="footer-link" href="open-source.html" aria-current="page">Open Source</a>
+                    <a class="footer-link" href="github.html">GitHub</a>
+                    <a class="footer-link" href="license.html">License</a>
+                    <a class="footer-link" href="support.html">Support</a>
+                </nav>
             </div>
-            <div class="footer-links">
-                <a href="/privacy.html" class="footer-link">Privacy</a>
-                <span class="footer-divider">·</span>
-                <a href="/open-source.html" class="footer-link">Open Source</a>
-                <span class="footer-divider">·</span>
-                <a href="/github.html" class="footer-link">GitHub</a>
-                <span class="footer-divider">·</span>
-                <a href="/license.html" class="footer-link">License</a>
-                <span class="footer-divider">·</span>
-                <a href="/support.html" class="footer-link">Support</a>
-            </div>
-            <p class="footer-copy">All processing runs locally in your browser. No data is ever uploaded.</p>
         </div>
     </footer>
-    <script src="js/app.js"></script>
+
+    <script src="js/app.js?v=2.6.0"></script>
 </body>
 </html>

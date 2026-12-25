@@ -21,109 +21,70 @@ const ImageEditorToolController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🎨 Image Editor</h2>
-                    <p>Circle Crop, Square Crop, Round Corners, Rotate, Flip, Watermark</p>
-                </div>
-
                 <div class="upload-area" id="editorUploadArea">
-                    <input type="file" style="display: none;" id="editorFileInput" accept="image/*">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop an image here or click to browse</div>
-                    <div class="upload-hint">Supports JPG, PNG, WebP, BMP, GIF</div>
+                    <input type="file" id="editorFileInput" accept="image/*" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Opens JPG, PNG, WebP, BMP and GIF</p>
                 </div>
 
                 <div id="editorFileInfo" class="file-info" style="display: none;">
                     <span id="editorFileDetails"></span>
                 </div>
 
-                <!-- Image Preview -->
-                <div class="preview-area" id="editorPreview">
-                    <p class="preview-placeholder">Upload an image to start editing</p>
-                </div>
+                <div class="viewer checker" id="editorPreview"></div>
 
-                <!-- Crop Tools -->
                 <div class="settings-group">
-                    <label class="settings-label">✂️ Crop Tools</label>
-                    <div class="editor-buttons">
-                        <button class="btn btn-secondary btn-sm" id="cropCircleBtn">
-                            <span class="material-symbols-outlined">circle</span> Circle
-                        </button>
-                        <button class="btn btn-secondary btn-sm" id="cropSquareBtn">
-                            <span class="material-symbols-outlined">crop_square</span> Square
-                        </button>
-                        <button class="btn btn-secondary btn-sm" id="cropRoundBtn">
-                            <span class="material-symbols-outlined">rounded_corner</span> Round Corners
-                        </button>
+                    <span class="settings-label">Shape</span>
+                    <div class="editor-buttons three">
+                        <button type="button" class="btn btn-secondary btn-sm" id="cropCircleBtn"><span class="material-symbols-outlined" aria-hidden="true">circle</span> Circle</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="cropSquareBtn"><span class="material-symbols-outlined" aria-hidden="true">crop_square</span> Square</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="cropRoundBtn"><span class="material-symbols-outlined" aria-hidden="true">rounded_corner</span> Rounded</button>
                     </div>
-                    <label>
-                        Corner Radius:
+                    <div class="field">
+                        <div class="field-top"><label for="cornerRadius">Corner radius</label><span id="cornerRadiusLabel">30px</span></div>
                         <input type="range" id="cornerRadius" min="0" max="100" value="30">
-                        <span id="cornerRadiusLabel">30px</span>
-                    </label>
+                    </div>
                 </div>
 
-                <!-- Transform Tools -->
                 <div class="settings-group">
-                    <label class="settings-label">🔄 Transform Tools</label>
+                    <span class="settings-label">Turn and flip</span>
                     <div class="editor-buttons">
-                        <button class="btn btn-secondary btn-sm" id="rotateLeftBtn">
-                            <span class="material-symbols-outlined">rotate_left</span> Rotate Left
-                        </button>
-                        <button class="btn btn-secondary btn-sm" id="rotateRightBtn">
-                            <span class="material-symbols-outlined">rotate_right</span> Rotate Right
-                        </button>
-                        <button class="btn btn-secondary btn-sm" id="flipHorizontalBtn">
-                            <span class="material-symbols-outlined">flip</span> Flip Horizontal
-                        </button>
-                        <button class="btn btn-secondary btn-sm" id="flipVerticalBtn">
-                            <span class="material-symbols-outlined">flip</span> Flip Vertical
-                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="rotateLeftBtn"><span class="material-symbols-outlined" aria-hidden="true">rotate_left</span> Turn left</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="rotateRightBtn"><span class="material-symbols-outlined" aria-hidden="true">rotate_right</span> Turn right</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="flipHorizontalBtn"><span class="material-symbols-outlined" aria-hidden="true">flip</span> Flip sideways</button>
+                        <button type="button" class="btn btn-secondary btn-sm flip-v" id="flipVerticalBtn"><span class="material-symbols-outlined" aria-hidden="true">flip</span> Flip over</button>
                     </div>
                 </div>
 
-                <!-- Watermark Tools -->
                 <div class="settings-group">
-                    <label class="settings-label">💧 Watermark</label>
-                    <div style="display: flex; flex-wrap: wrap; gap: 12px; width: 100%;">
-                        <label>
-                            Text:
-                            <input type="text" id="watermarkText" value="iZeroPDF" style="width:150px;">
-                        </label>
-                        <label>
-                            Position:
-                            <select id="watermarkPosition">
-                                <option value="top-left">Top Left</option>
-                                <option value="top-center">Top Center</option>
-                                <option value="top-right">Top Right</option>
-                                <option value="center" selected>Center</option>
-                                <option value="bottom-left">Bottom Left</option>
-                                <option value="bottom-center">Bottom Center</option>
-                                <option value="bottom-right">Bottom Right</option>
-                            </select>
-                        </label>
-                        <label>
-                            Opacity:
-                            <input type="range" id="watermarkOpacity" min="10" max="100" value="50">
-                            <span id="watermarkOpacityLabel">50%</span>
-                        </label>
-                        <button class="btn btn-primary btn-sm" id="applyWatermarkBtn">
-                            <span class="material-symbols-outlined">branding_watermark</span> Apply Watermark
-                        </button>
+                    <div class="field">
+                        <label for="watermarkText">Watermark</label>
+                        <input id="watermarkText" type="text" value="iZeroPDF">
                     </div>
+                    <div class="field">
+                        <label for="watermarkPosition">Position</label>
+                        <select id="watermarkPosition" data-mark="Aa">
+                            <option value="top-left">Top Left</option>
+                            <option value="top-center">Top Center</option>
+                            <option value="top-right">Top Right</option>
+                            <option value="center" selected>Center</option>
+                            <option value="bottom-left">Bottom Left</option>
+                            <option value="bottom-center">Bottom Center</option>
+                            <option value="bottom-right">Bottom Right</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <div class="field-top"><label for="watermarkOpacity">Opacity</label><span id="watermarkOpacityLabel">50%</span></div>
+                        <input type="range" id="watermarkOpacity" min="10" max="100" value="50">
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="applyWatermarkBtn"><span class="material-symbols-outlined" aria-hidden="true">branding_watermark</span> Add watermark</button>
                 </div>
 
-                <!-- Action Buttons -->
                 <div class="result-actions">
-                    <button class="btn btn-success" id="downloadEditorBtn" disabled>
-                        <span class="material-symbols-outlined">download</span> Download Edited Image
-                    </button>
-                    <button class="btn btn-secondary" id="resetEditorBtn">
-                        <span class="material-symbols-outlined">refresh</span> Reset
-                    </button>
+                    <button type="button" class="btn btn-primary main-action" id="downloadEditorBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Download image</button>
+                    <button type="button" class="btn btn-secondary" id="resetEditorBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Undo all changes</button>
                 </div>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
@@ -239,14 +200,14 @@ const ImageEditorToolController = (function() {
             var details = document.getElementById('editorFileDetails');
             if (infoDiv && details) {
                 infoDiv.style.display = 'block';
-                details.textContent = '📷 ' + file.name + ' (' + currentImage.width + ' × ' + currentImage.height + ')';
+                details.textContent = file.name + ' (' + currentImage.width + ' × ' + currentImage.height + ')';
             }
 
             // Show preview
             var preview = document.getElementById('editorPreview');
             if (preview) {
                 var canvas = CanvasHelpers.imageToCanvas(currentImage);
-                preview.innerHTML = '<img src="' + canvas.toDataURL('image/png') + '" style="max-width:100%;max-height:400px;border-radius:var(--md-shape-small);">';
+                preview.innerHTML = '<img src="' + canvas.toDataURL('image/png') + '">';
                 editedCanvas = canvas;
             }
 
@@ -264,7 +225,7 @@ const ImageEditorToolController = (function() {
         if (!preview || !canvas) return;
 
         editedCanvas = canvas;
-        preview.innerHTML = '<img src="' + canvas.toDataURL('image/png') + '" style="max-width:100%;max-height:400px;border-radius:var(--md-shape-small);">';
+        preview.innerHTML = '<img src="' + canvas.toDataURL('image/png') + '">';
         document.getElementById('downloadEditorBtn').disabled = false;
     }
 

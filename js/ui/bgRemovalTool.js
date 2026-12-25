@@ -16,81 +16,47 @@ const BgRemovalToolController = (function() {
     function render() {
         const container = document.getElementById('toolContent');
         if (!container) return;
+        currentFile = null;
+        originalImageEl = null;
+        processedBlob = null;
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>✂️ Remove Background</h2>
-                    <p>Extract transparent signatures, logos, and graphics directly in your browser</p>
-                </div>
-
                 <div class="upload-area" id="bgUploadArea">
-                    <input type="file" style="display: none;" id="bgFileInput" accept="image/png,image/jpeg,image/webp,image/bmp">
-                    <div class="upload-icon material-symbols-outlined">auto_fix_high</div>
-                    <div class="upload-text">Drop an Image here or click to browse</div>
-                    <div class="upload-hint">Extract transparent signatures, logos & portraits • 100% Client-Side</div>
+                    <input type="file" id="bgFileInput" accept="image/png,image/jpeg,image/webp,image/bmp" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Works best with signatures, logos and pictures on one plain color.</p>
                 </div>
 
-                <div id="bgWorkspace" style="display: none;">
-                    <div class="file-info" id="bgFileInfo">
-                        <span id="bgFileName"></span>
-                    </div>
-
-                    <!-- Settings Controls -->
-                    <div class="settings-group" style="flex-direction: column; align-items: stretch;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 12px; margin-bottom: 16px;">
-                            <strong style="text-transform: uppercase; font-size: 14px; letter-spacing: 0.05em;">Segmentation Settings</strong>
-                            <span style="font-size: 11px; font-weight: 700; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); padding: 2px 8px;">Adaptive Canvas</span>
-                        </div>
-
-                        <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: center;">
-                            <div>
-                                <label class="setting-label">Target Background:</label>
-                                <select id="bgTargetPreset" class="setting-select" style="min-width: 180px;">
-                                    <option value="white" selected>White / Paper Background</option>
-                                    <option value="black">Black / Dark Background</option>
-                                    <option value="custom">Custom Color Picker</option>
-                                </select>
-                            </div>
-
-                            <div id="bgCustomColorWrapper" style="display: none;">
-                                <label class="setting-label">Pick Color:</label>
-                                <input type="color" id="bgCustomColorInput" value="#ffffff" style="width: 50px; height: 38px; border: 2px solid var(--dp-color-ink); cursor: pointer;">
-                            </div>
-
-                            <div style="flex: 1; min-width: 200px;">
-                                <label class="setting-label">Removal Tolerance: <span id="bgToleranceVal" style="font-family: monospace;">35%</span></label>
-                                <input type="range" id="bgToleranceSlider" min="5" max="85" value="35" class="slider" style="width: 100%;">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Live Transparent Checkerboard Preview -->
-                    <div class="settings-group" style="flex-direction: column; align-items: center; padding: 24px;">
-                        <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <strong style="text-transform: uppercase; font-size: 13px; letter-spacing: 0.05em;">Transparent Canvas Output</strong>
-                            <span style="font-size: 11px; font-weight: 700; background: var(--dp-color-accent); color: #ffffff; padding: 2px 8px;">PNG 32-bit Alpha</span>
-                        </div>
-
-                        <div style="max-width: 100%; max-height: 55vh; overflow: auto; border: 2px solid var(--dp-color-ink); background-image: linear-gradient(45deg, #e5e5e5 25%, transparent 25%), linear-gradient(-45deg, #e5e5e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e5e5 75%), linear-gradient(-45deg, transparent 75%, #e5e5e5 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px; padding: 16px; display: flex; justify-content: center;">
-                            <img id="bgOutputPreviewImg" style="max-width: 100%; max-height: 45vh; object-fit: contain; display: block;">
-                        </div>
-                    </div>
-
-                    <div style="margin-top: 24px; display: flex; gap: 14px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-primary btn-lg" id="btnDownloadTransparentPng">
-                            <span class="material-symbols-outlined">download</span> Download Transparent PNG
-                        </button>
-                        <button type="button" class="btn btn-secondary btn-lg" id="btnBgReset">
-                            <span class="material-symbols-outlined">refresh</span> Reset
-                        </button>
-                    </div>
-
-                    <div class="progress-container" id="bgProgress">
-                        <div class="progress-bar" id="bgProgressBar"></div>
-                        <div class="progress-text" id="bgProgressText">Extracting transparent foreground...</div>
-                    </div>
+                <div id="bgWorkspace" class="file-info" style="display: none;">
+                    <span id="bgFileName"></span>
                 </div>
+
+                <div id="bgPreview" class="viewer checker" style="display: none;">
+                    <img id="bgOutputPreviewImg" alt="Your image without its background">
+                </div>
+
+                <div class="settings-group">
+                    <div class="field">
+                        <label for="bgTargetPreset">Color to remove</label>
+                        <select id="bgTargetPreset">
+                            <option value="white" selected>White (Paper and light backgrounds)</option>
+                            <option value="black">Black (Dark backgrounds)</option>
+                            <option value="custom">Another color (Pick it yourself)</option>
+                        </select>
+                    </div>
+                    <div id="bgCustomColorWrapper" class="field" style="display: none;">
+                        <label for="bgCustomColorInput">Color</label>
+                        <input type="color" id="bgCustomColorInput" value="#ffffff">
+                    </div>
+                    <div class="field">
+                        <div class="field-top"><label for="bgToleranceSlider">Tolerance</label><span id="bgToleranceVal">35%</span></div>
+                        <input type="range" id="bgToleranceSlider" min="5" max="85" value="35">
+                    </div>
+                    <p class="hint-text">Higher removes more shades close to that color.</p>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="btnDownloadTransparentPng" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Download PNG</button>
+                <button type="button" class="btn btn-secondary" id="btnBgReset"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Start over</button>
             </div>
         `;
 
@@ -105,14 +71,14 @@ const BgRemovalToolController = (function() {
             uploadArea.addEventListener('click', () => fileInput.click());
             uploadArea.addEventListener('dragover', (e) => {
                 e.preventDefault();
-                uploadArea.style.borderStyle = 'solid';
+                uploadArea.classList.add('dragover');
             });
             uploadArea.addEventListener('dragleave', () => {
-                uploadArea.style.borderStyle = 'dashed';
+                uploadArea.classList.remove('dragover');
             });
             uploadArea.addEventListener('drop', (e) => {
                 e.preventDefault();
-                uploadArea.style.borderStyle = 'dashed';
+                uploadArea.classList.remove('dragover');
                 if (e.dataTransfer.files && e.dataTransfer.files[0]) {
                     loadImage(e.dataTransfer.files[0]);
                 }
@@ -128,7 +94,7 @@ const BgRemovalToolController = (function() {
         const customWrapper = document.getElementById('bgCustomColorWrapper');
         if (presetSelect && customWrapper) {
             presetSelect.onchange = () => {
-                customWrapper.style.display = presetSelect.value === 'custom' ? 'block' : 'none';
+                customWrapper.style.display = presetSelect.value === 'custom' ? 'grid' : 'none';
                 applyBackgroundRemoval();
             };
         }
@@ -168,18 +134,17 @@ const BgRemovalToolController = (function() {
 
         currentFile = file;
         processedBlob = null;
-        const uploadArea = document.getElementById('bgUploadArea');
         const workspace = document.getElementById('bgWorkspace');
         const fileNameEl = document.getElementById('bgFileName');
 
-        if (uploadArea) uploadArea.style.display = 'none';
-        if (workspace) workspace.style.display = 'block';
+        if (workspace) workspace.style.display = 'flex';
         if (fileNameEl) {
-            fileNameEl.textContent = 'Image: ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+            fileNameEl.textContent = file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
         }
 
         originalImageEl = new Image();
         originalImageEl.onload = () => {
+            document.getElementById('bgPreview').style.display = '';
             applyBackgroundRemoval();
         };
         originalImageEl.src = URL.createObjectURL(file);

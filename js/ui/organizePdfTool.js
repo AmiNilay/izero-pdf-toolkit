@@ -22,68 +22,42 @@ const OrganizePdfToolController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>📋 Organize PDF</h2>
-                    <p>Reorder, delete, or duplicate pages in your PDF</p>
-                </div>
-
                 <div class="upload-area" id="organizeUploadArea">
-                    <input type="file" style="display: none;" id="organizeFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop a PDF here or click to browse</div>
-                    <div class="upload-hint">Organize your PDF pages</div>
+                    <input type="file" id="organizeFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Reorder, repeat or delete pages.</p>
                 </div>
 
                 <div id="organizeFileInfo" class="file-info" style="display: none;">
                     <span id="organizeFileDetails"></span>
                 </div>
 
-                <div class="settings-group">
-                    <label>
-                        <span class="material-symbols-outlined">reorder</span>
-                        Page Order:
-                        <span class="hint-text">Drag pages or use the arrows to reorder, click × to delete</span>
-                    </label>
-                </div>
-
                 <div id="pageOrganizer" class="page-organizer"></div>
 
-                <div class="settings-group">
-                    <button class="btn btn-secondary" id="organizeDuplicateBtn">
-                        <span class="material-symbols-outlined">content_copy</span> Duplicate Last
-                    </button>
-                    <button class="btn btn-secondary" id="organizeReverseBtn">
-                        <span class="material-symbols-outlined">swap_vert</span> Reverse All
-                    </button>
-                    <button class="btn btn-secondary" id="organizeResetBtn">
-                        <span class="material-symbols-outlined">refresh</span> Reset Order
-                    </button>
+                <div class="settings-group stack">
+                    <p class="hint-text">Drag a page to its new place, or use the arrows under it. The cross deletes a page.</p>
+                    <button type="button" class="btn btn-secondary" id="organizeDuplicateBtn"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span> Repeat last page</button>
+                    <button type="button" class="btn btn-secondary" id="organizeReverseBtn"><span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Reverse all pages</button>
+                    <button type="button" class="btn btn-secondary" id="organizeResetBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Reset order</button>
                 </div>
 
-                <button class="btn btn-primary btn-lg" id="organizeApplyBtn" disabled>
-                    <span class="material-symbols-outlined">save</span> Apply Changes
-                </button>
+                <button type="button" class="btn btn-primary" id="organizeApplyBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">save</span> Apply changes</button>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
                 <div id="organizeResult" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>PDF Organized Successfully!</strong>
+                            <strong>Your PDF is ready</strong>
                             <p id="organizeInfo"></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="organizeDownloadBtn">
-                            <span class="material-symbols-outlined">download</span> Download Organized PDF
-                        </button>
-                        <button class="btn btn-secondary" id="organizeAgainBtn">
-                            <span class="material-symbols-outlined">refresh</span> Organize Another PDF
-                        </button>
+                        <button type="button" class="btn btn-success" id="organizeDownloadBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download PDF</button>
+                        <button type="button" class="btn btn-secondary" id="organizeAgainBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Organize another PDF</button>
                     </div>
                 </div>
             </div>
@@ -197,12 +171,12 @@ const OrganizePdfToolController = (function() {
             var details = document.getElementById('organizeFileDetails');
             if (infoDiv && details) {
                 infoDiv.style.display = 'block';
-                details.textContent = ' ' + file.name + ' (' + totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
+                details.textContent = file.name + ' (' + totalPages + ' page' + (totalPages === 1 ? '' : 's') + ', ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
             updateButtons();
             renderOrganizer();
-            showToast('success', 'Loaded PDF with ' + totalPages + ' pages');
+            showToast('success', 'PDF loaded');
         } catch (error) {
             if (!visit.isConnected || version !== inputVersion) return;
             console.error('Error reading PDF:', error);
@@ -224,21 +198,21 @@ const OrganizePdfToolController = (function() {
             html += `
                 <div class="organizer-item" data-index="${i}" data-page="${pageOrder[i]}" role="group" aria-label="Position ${i + 1}: page ${pageNum}">
                     <div class="organizer-preview">
-                        <canvas id="organizer-canvas-${i}" class="page-canvas" style="max-width: 100%;"></canvas>
+                        <canvas id="organizer-canvas-${i}" class="page-canvas"></canvas>
                         <div class="organizer-overlay">
                             <span class="organizer-number">${pageNum}</span>
                         </div>
                     </div>
                     <div class="organizer-actions">
-                        <button class="organizer-move" data-index="${i}" data-step="-1" title="Move earlier" aria-label="Move page ${pageNum} earlier" ${i === 0 ? 'disabled' : ''}>
-                            <span class="material-symbols-outlined">arrow_back</span>
+                        <button type="button" class="organizer-move" data-index="${i}" data-step="-1" title="Move earlier" aria-label="Move page ${pageNum} earlier" ${i === 0 ? 'disabled' : ''}>
+                            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
                         </button>
-                        <span class="organizer-handle material-symbols-outlined" style="touch-action: none;" aria-hidden="true">drag_handle</span>
-                        <button class="organizer-move" data-index="${i}" data-step="1" title="Move later" aria-label="Move page ${pageNum} later" ${i === pageOrder.length - 1 ? 'disabled' : ''}>
-                            <span class="material-symbols-outlined">arrow_forward</span>
+                        <span class="organizer-handle material-symbols-outlined" aria-hidden="true">drag_indicator</span>
+                        <button type="button" class="organizer-move" data-index="${i}" data-step="1" title="Move later" aria-label="Move page ${pageNum} later" ${i === pageOrder.length - 1 ? 'disabled' : ''}>
+                            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                         </button>
-                        <button class="organizer-delete" data-index="${i}" title="Delete page" aria-label="Delete page ${pageNum}">
-                            <span class="material-symbols-outlined">close</span>
+                        <button type="button" class="organizer-delete" data-index="${i}" title="Delete page" aria-label="Delete page ${pageNum}">
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
                         </button>
                     </div>
                 </div>
@@ -353,18 +327,19 @@ const OrganizePdfToolController = (function() {
         }
         pageOrder.splice(index, 1);
         renderOrganizer();
-        showToast('info', 'Page deleted. Click "Apply Changes" to save.');
+        showToast('info', 'Page deleted. Click "Apply changes" to save.');
     }
 
     function dragStart(e) {
         dragIndex = parseInt(this.dataset.index);
-        this.style.opacity = '0.5';
+        this.classList.add('dragging');
         e.dataTransfer.effectAllowed = 'move';
     }
 
     function dragEnter(e) {
         e.preventDefault();
-        this.style.borderColor = 'var(--md-sys-color-primary, #2563eb)';
+        document.querySelectorAll('.organizer-item.drop-target').forEach(function(el) { el.classList.remove('drop-target'); });
+        this.classList.add('drop-target');
     }
 
     function dragOver(e) {
@@ -376,16 +351,14 @@ const OrganizePdfToolController = (function() {
         e.preventDefault();
         var targetIndex = parseInt(this.dataset.index);
         if (dragIndex !== null) movePage(dragIndex, targetIndex);
-        this.style.borderColor = '';
+        this.classList.remove('drop-target');
         dragIndex = null;
     }
 
     function dragEnd(e) {
         dragIndex = null;
-        this.style.opacity = '1';
-        document.querySelectorAll('.organizer-item').forEach(function(el) {
-            el.style.borderColor = '';
-        });
+        this.classList.remove('dragging');
+        document.querySelectorAll('.organizer-item.drop-target').forEach(function(el) { el.classList.remove('drop-target'); });
     }
 
     function duplicateSelected() {
@@ -393,13 +366,13 @@ const OrganizePdfToolController = (function() {
         var last = pageOrder[pageOrder.length - 1];
         pageOrder.push(last);
         renderOrganizer();
-        showToast('info', 'Page duplicated. Click "Apply Changes" to save.');
+        showToast('info', 'Page duplicated. Click "Apply changes" to save.');
     }
 
     function reversePages() {
         pageOrder.reverse();
         renderOrganizer();
-        showToast('info', 'Pages reversed. Click "Apply Changes" to save.');
+        showToast('info', 'Pages reversed. Click "Apply changes" to save.');
     }
 
     function resetOrder() {
@@ -431,6 +404,7 @@ const OrganizePdfToolController = (function() {
         var originalPages = totalPages;
         isOrganizing = true;
         updateButtons();
+        var buttonHtml = applyBtn.innerHTML;
         applyBtn.textContent = 'Processing...';
 
         try {
@@ -464,7 +438,7 @@ const OrganizePdfToolController = (function() {
 
             document.getElementById('organizeResult').style.display = 'block';
             document.getElementById('organizeInfo').textContent = 
-                'Organized ' + order.length + ' pages (original: ' + originalPages + ' pages)';
+                'Pages: ' + order.length + ' (the original has ' + originalPages + ')';
 
             showToast('success', 'PDF organized successfully!');
 
@@ -477,7 +451,7 @@ const OrganizePdfToolController = (function() {
                 window.showProgress(false);
                 isOrganizing = false;
                 updateButtons();
-                applyBtn.textContent = 'Apply Changes';
+                applyBtn.innerHTML = buttonHtml;
             }
         }
     }

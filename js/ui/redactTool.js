@@ -1,7 +1,6 @@
 ﻿/**
  * Redact PDF - UI Controller
  * Interactive Click-and-Drag Blackout Redaction
- * Swiss Minimalist Design System Compliant
  */
 
 const RedactToolController = (function() {
@@ -33,105 +32,70 @@ const RedactToolController = (function() {
         resetState();
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🛡️ Redact PDF</h2>
-                    <p>Black out confidential text, account numbers, and personal info. What you cover is removed from the file, not just hidden</p>
-                </div>
-
                 <div class="upload-area" id="redactUploadArea">
-                    <input type="file" style="display: none;" id="redactFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">ink_eraser</div>
-                    <div class="upload-text">Drop a PDF here or click to browse</div>
-                    <div class="upload-hint">Works in your browser • Your file is not uploaded • Cannot be undone after export</div>
+                    <input type="file" id="redactFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">What you cover is taken out of the file, not just hidden.</p>
                 </div>
 
-                <div id="redactWorkspace" style="display: none;">
-                    <div class="file-info" id="redactFileInfo">
-                        <span id="redactFileName"></span>
+                <div class="file-info" id="redactFileInfo" style="display: none;">
+                    <span id="redactFileName"></span>
+                </div>
+
+                <div id="redactWorkspace" class="desk-part" style="display: none;">
+                    <div class="panel-head">
+                        <div class="pager">
+                            <button type="button" class="btn btn-secondary" id="redactPrevPageBtn" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+                            <span id="redactPageIndicator" role="status">Page 1 / 1</span>
+                            <button type="button" class="btn btn-secondary" id="redactNextPageBtn" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                        </div>
+                        <span class="tag" id="redactCountBadge" role="status">0 boxes</span>
+                    </div>
+                    <p class="hint-text">Drag across anything private with your mouse, finger or pen. Boxes stay on their page while you move through the PDF.</p>
+
+                    <div class="page-viewer">
+                        <div id="redactViewportWrapper" class="page-stage">
+                            <canvas id="redactBaseCanvas"></canvas>
+                            <canvas id="redactDrawCanvas"></canvas>
+                        </div>
                     </div>
 
-                    <!-- Redaction Controls & Canvas -->
-                    <div class="settings-group" style="flex-direction: column; align-items: stretch;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <strong style="text-transform: uppercase; font-size: 14px; letter-spacing: 0.05em;">Redaction Canvas</strong>
-                                <span id="redactCountBadge" style="font-size: 11px; font-weight: 700; background: var(--dp-color-accent); color: #ffffff; padding: 2px 8px;">0 boxes</span>
-                            </div>
+                    <!-- Marked pages, each a button that opens the page. Below the viewer, so the page does not move while marking -->
+                    <div id="redactPageSummary" class="pill-row" role="group" aria-label="Pages with redaction boxes" style="display: none;"></div>
+                </div>
 
-                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                                <button type="button" class="btn btn-sm btn-secondary" id="redactPrevPageBtn" aria-label="Previous page">
-                                    <span class="material-symbols-outlined">arrow_back</span>
-                                </button>
-                                <span id="redactPageIndicator" style="font-family: monospace; font-size: 13px; font-weight: 700;">Page 1 / 1</span>
-                                <button type="button" class="btn btn-sm btn-secondary" id="redactNextPageBtn" aria-label="Next page">
-                                    <span class="material-symbols-outlined">arrow_forward</span>
-                                </button>
+                <div class="settings-group stack">
+                    <button type="button" class="btn btn-secondary" id="btnUndoRedact" disabled><span class="material-symbols-outlined" aria-hidden="true">undo</span> Undo on this page</button>
+                    <button type="button" class="btn btn-secondary" id="btnClearRedact" disabled><span class="material-symbols-outlined" aria-hidden="true">delete</span> Clear this page</button>
+                    <button type="button" class="btn btn-secondary" id="btnClearAllRedact" disabled><span class="material-symbols-outlined" aria-hidden="true">delete_sweep</span> Clear all pages</button>
+                </div>
 
-                                <button type="button" class="btn btn-sm btn-secondary" id="btnUndoRedact">
-                                    <span class="material-symbols-outlined">undo</span> Undo on this page
-                                </button>
-                                <button type="button" class="btn btn-sm btn-secondary" id="btnClearRedact">
-                                    <span class="material-symbols-outlined">delete</span> Clear this page
-                                </button>
-                                <button type="button" class="btn btn-sm btn-secondary" id="btnClearAllRedact">
-                                    <span class="material-symbols-outlined">delete_sweep</span> Clear all pages
-                                </button>
-                            </div>
-                        </div>
+                <details data-slot="options" class="note more-note" id="redactNotice" open>
+                    <summary>Before you redact</summary>
+                    <p>Every marked page becomes an image: its text can no longer be selected or searched, and its links, comments and form fields stop working. Another page that shares content with a marked page may become an image too.</p>
+                    <p>Bookmarks, document info (such as title and author), document attachments, document scripts and accessibility tags are removed from the whole output, and digital signatures stop being valid.</p>
+                    <p>Only the areas you cover are removed. If the same details appear on another page, mark them there as well. Your original file is not changed.</p>
+                </details>
 
-                        <p style="font-size: 13px; opacity: 0.8; margin-bottom: 14px;">
-                            Drag with your mouse, finger or pen across anything sensitive to cover it with a box. Boxes stay on their page while you move through the document.
-                        </p>
+                <div class="result-actions">
+                    <button type="button" class="btn btn-primary main-action" id="btnBurnRedaction" disabled><span class="material-symbols-outlined" aria-hidden="true">ink_eraser</span> Redact and download</button>
+                    <button type="button" class="btn btn-secondary" id="btnRedactReset"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Start over</button>
+                </div>
 
-                        <!-- Interactive PDF Viewer with Drawing Layer -->
-                        <div style="overflow: auto; max-height: 70vh; background: var(--dp-color-surface); border: 2px solid var(--dp-color-ink); padding: 20px; display: flex; justify-content: center;">
-                            <div id="redactViewportWrapper" style="position: relative; flex-shrink: 0; align-self: flex-start; background: #ffffff; box-shadow: 0 4px 16px rgba(0,0,0,0.15);">
-                                <canvas id="redactBaseCanvas" style="display: block; width: 100%; height: auto;"></canvas>
-                                <canvas id="redactDrawCanvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; touch-action: pinch-zoom; display: block;"></canvas>
-                            </div>
-                        </div>
+                <div class="progress-container" id="redactProgress" role="status">
+                    <div class="progress-bar" id="redactProgressBar"></div>
+                    <div class="progress-text" id="redactProgressText">Removing what you covered...</div>
+                </div>
 
-                        <!-- Marked pages, each a button that opens the page. Below the viewer, so the page does not move while marking -->
-                        <div id="redactPageSummary" role="group" aria-label="Pages with redaction boxes" style="display: none; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px;"></div>
-                    </div>
-
-                    <div class="result-card" id="redactNotice" style="align-items: flex-start;">
-                        <span class="material-symbols-outlined">info</span>
+                <div id="redactResultSection" class="result-section" style="display: none;">
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>Before you burn</strong>
-                            <p>Every marked page becomes an image: its text can no longer be selected or searched, and its links, comments and form fields stop working. Another page that shares content with a marked page may become an image too.</p>
-                            <p>Bookmarks, document info (such as title and author), document attachments, document scripts and accessibility tags are removed from the whole output, and digital signatures stop being valid.</p>
-                            <p>Only the areas you cover are removed. If the same details appear on another page, mark them there as well. Your original file is not changed.</p>
+                            <strong>Your redacted PDF is ready</strong>
+                            <p id="redactResultDetails"></p>
                         </div>
                     </div>
-
-                    <div style="margin-top: 24px; display: flex; gap: 14px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-danger btn-lg" id="btnBurnRedaction">
-                            <span class="material-symbols-outlined">verified</span> Burn Redactions & Export PDF
-                        </button>
-                        <button type="button" class="btn btn-secondary btn-lg" id="btnRedactReset">
-                            <span class="material-symbols-outlined">refresh</span> Reset
-                        </button>
-                    </div>
-
-                    <div class="progress-container" id="redactProgress">
-                        <div class="progress-bar" id="redactProgressBar"></div>
-                        <div class="progress-text" id="redactProgressText">Burning redactions...</div>
-                    </div>
-
-                    <div id="redactResultSection" class="result-section" style="display: none;">
-                        <div class="result-card success">
-                            <span class="material-symbols-outlined">verified_user</span>
-                            <div>
-                                <strong>Redaction Successfully Burned!</strong>
-                                <p id="redactResultDetails"></p>
-                            </div>
-                        </div>
-                        <div class="result-actions">
-                            <button type="button" class="btn btn-primary btn-lg" id="btnDownloadRedacted">
-                                <span class="material-symbols-outlined">download</span> Download Redacted PDF
-                            </button>
-                        </div>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-success" id="btnDownloadRedacted"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download redacted PDF</button>
                     </div>
                 </div>
             </div>
@@ -176,14 +140,14 @@ const RedactToolController = (function() {
             uploadArea.addEventListener('click', () => fileInput.click());
             uploadArea.addEventListener('dragover', (e) => {
                 e.preventDefault();
-                uploadArea.style.borderStyle = 'solid';
+                uploadArea.classList.add('dragover');
             });
             uploadArea.addEventListener('dragleave', () => {
-                uploadArea.style.borderStyle = 'dashed';
+                uploadArea.classList.remove('dragover');
             });
             uploadArea.addEventListener('drop', (e) => {
                 e.preventDefault();
-                uploadArea.style.borderStyle = 'dashed';
+                uploadArea.classList.remove('dragover');
                 if (e.dataTransfer.files && e.dataTransfer.files[0]) {
                     loadPdf(e.dataTransfer.files[0]);
                 }
@@ -233,17 +197,19 @@ const RedactToolController = (function() {
         const container = document.getElementById('toolContent');
         if (container) watchForLeaving(container);
 
-        const uploadArea = document.getElementById('redactUploadArea');
+        const fileInfo = document.getElementById('redactFileInfo');
         const workspace = document.getElementById('redactWorkspace');
         const fileNameEl = document.getElementById('redactFileName');
         const fileInput = document.getElementById('redactFileInput');
 
         invalidateResult();
+        document.getElementById('redactProgress').style.display = 'none';
         if (fileInput) fileInput.value = ''; // So the same file can be picked again
-        if (uploadArea) uploadArea.style.display = 'none';
+        fileInfo.style.display = 'none';
         if (workspace) workspace.style.display = 'none';
+        updateBoxControls();
         if (fileNameEl) {
-            fileNameEl.textContent = 'Document: ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+            fileNameEl.textContent = file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
         }
 
         try {
@@ -257,7 +223,8 @@ const RedactToolController = (function() {
             currentFile = file;
             pdfDoc = doc;
             totalPages = doc.numPages;
-            if (workspace) workspace.style.display = 'block';
+            if (workspace) workspace.style.display = '';
+            fileInfo.style.display = 'block';
             updateBoxControls();
             await goToPage(1);
         } catch (err) {
@@ -266,7 +233,6 @@ const RedactToolController = (function() {
             resetState();
             if (container) watchForLeaving(container);
             if (workspace) workspace.style.display = 'none';
-            if (uploadArea) uploadArea.style.display = '';
             if (typeof showToast === 'function') showToast('error', 'Failed to load PDF: ' + errorText(err), 8000);
         }
     }
@@ -453,7 +419,7 @@ const RedactToolController = (function() {
             const pixels = toPixels(drawnBox());
             ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
             ctx.fillRect(...pixels);
-            ctx.strokeStyle = getComputedStyle(drawCanvas).getPropertyValue('--dp-color-accent').trim();
+            ctx.strokeStyle = getComputedStyle(drawCanvas).getPropertyValue('--pri').trim();
             ctx.lineWidth = 2;
             ctx.strokeRect(...pixels);
         }
@@ -487,11 +453,11 @@ const RedactToolController = (function() {
         }
         if (summary) {
             summary.textContent = '';
-            summary.style.display = pages.length ? 'flex' : 'none';
+            summary.style.display = pages.length ? '' : 'none';
             for (const page of pages) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'btn btn-sm btn-outline';
+                btn.className = 'btn btn-sm btn-secondary';
                 btn.textContent = 'Page ' + page + ': ' + plural(pageBoxes(page).length, 'box');
                 btn.onclick = () => goToPage(page);
                 summary.appendChild(btn);
@@ -500,7 +466,7 @@ const RedactToolController = (function() {
         setDisabled('btnUndoRedact', isBurning || !pageBoxes(currentPage).length);
         setDisabled('btnClearRedact', isBurning || !pageBoxes(currentPage).length);
         setDisabled('btnClearAllRedact', isBurning || !pages.length);
-        setDisabled('btnBurnRedaction', isBurning);
+        setDisabled('btnBurnRedaction', isBurning || !currentFile);
     }
 
     function updatePageControls() {
@@ -575,7 +541,7 @@ const RedactToolController = (function() {
             const detailsEl = document.getElementById('redactResultDetails');
 
             if (detailsEl) {
-                detailsEl.textContent = 'Burned ' + plural(countBoxes(), 'box') + ' into ' + plural(pages.length, 'page') + ': ' +
+                detailsEl.textContent = 'Removed what was under ' + plural(countBoxes(), 'box') + ' on ' + plural(pages.length, 'page') + ': ' +
                     pages.map(page => 'page ' + page + ' (' + plural(pageBoxes(page).length, 'box') + ')').join(', ') +
                     (alsoFlattened.length ? '. Also turned into an image, because of content shared with a marked page: ' +
                         alsoFlattened.map(page => 'page ' + page).join(', ') : '') +
@@ -589,7 +555,7 @@ const RedactToolController = (function() {
 
             saveAs(blob, outName);
             if (typeof incrementFileCount === 'function') incrementFileCount();
-            if (typeof showToast === 'function') showToast('success', 'PDF redactions permanently burned!');
+            if (typeof showToast === 'function') showToast('success', 'Redacted PDF saved');
 
         } catch (err) {
             if (session !== sessionId) return;

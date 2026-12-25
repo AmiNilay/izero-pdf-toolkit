@@ -1,6 +1,5 @@
 /**
  * iZeroPDF - Form & Annotation Flattening Tool UI Controller
- * Swiss Minimalist Design System
  */
 
 function renderFlattenTool() {
@@ -18,88 +17,62 @@ function renderFlattenTool() {
     let fileVersion = 0; // Goes up with every file, so late results of an earlier one are ignored
 
     container.innerHTML = `
-        <div class="tool-workspace">
-            <div class="tool-header">
-                <button class="btn btn-secondary btn-sm" id="backToHomeBtn">
-                    <span class="material-symbols-outlined">arrow_back</span> Back
-                </button>
-                <div class="tool-title-group">
-                    <span class="tool-index">05 / LEGAL & COMPLIANCE</span>
-                    <h2>Flatten PDF Forms & Annotations</h2>
-                    <p>Lock interactive form fields, checkboxes, and notes into permanent static vectors for visa, tax, and court submissions.</p>
-                </div>
-            </div>
-
-            <div class="tool-main-grid" style="display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 960px; margin: 0 auto;">
-                <!-- Upload Dropzone -->
-                <div class="upload-dropzone" id="flattenDropzone" style="border: 2px dashed var(--dp-color-ink); padding: 48px 24px; text-align: center; cursor: pointer; background: var(--dp-color-surface);">
-                    <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 12px; display: block;">assignment_turned_in</span>
-                    <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Select PDF with Interactive Forms or Annotations</h3>
-                    <p style="font-size: 14px; opacity: 0.7; margin-bottom: 16px;">100% private. Form values are locked in local browser memory without uploading.</p>
-                    <div class="upload-text" style="font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 8px;">Drop your PDF here or click to browse</div>
-                    <input type="file" id="flattenFileInput" accept=".pdf,application/pdf" style="display: none;">
+            <div class="tool-page">
+                <div class="upload-area" id="flattenDropzone">
+                    <input type="file" id="flattenFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">For filled-in forms, stamps, comments and drawn marks.</p>
                 </div>
 
-                <!-- Inspection & Action Panel -->
-                <div id="flattenPanel" style="display: none; border: 2px solid var(--dp-color-ink); padding: 24px; background: var(--dp-color-ground);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 16px; margin-bottom: 20px;">
-                        <div>
-                            <strong id="pdfFileName" style="font-size: 16px; display: block;">document.pdf</strong>
-                            <span id="formAuditSummary" style="font-size: 13px; font-weight: 700; color: #15803d;">Inspecting document structure...</span>
-                        </div>
-                        <button class="btn btn-secondary btn-sm" id="changeFileBtn">Change File</button>
-                    </div>
+                <div id="flattenFileInfo" class="file-info" style="display: none;">
+                    <div class="file-text"><strong id="pdfFileName"></strong><span id="formAuditSummary"></span></div>
+                    <button type="button" class="remove-file-btn" id="changeFileBtn" aria-label="Remove this file" title="Remove this file"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+                </div>
 
-                    <!-- Fields Matrix -->
-                    <div id="fieldsContainer" style="margin-bottom: 24px;">
-                        <h4 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Detected Fields & Annotations</h4>
-                        <div id="fieldsTableWrapper" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--dp-color-ink);">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                <div id="flattenPanel" class="desk-part" style="display: none;">
+                    <div id="fieldsContainer">
+                        <h3>What will be flattened</h3>
+                        <div id="fieldsTableWrapper" class="table-wrap" tabindex="0" role="region" aria-label="Form fields and annotations">
+                            <table>
                                 <thead>
-                                    <tr style="background: var(--dp-color-surface); border-bottom: 1px solid var(--dp-color-ink); text-align: left;">
-                                        <th style="padding: 8px 12px; font-weight: 700;">Name</th>
-                                        <th style="padding: 8px 12px; font-weight: 700;">Type</th>
-                                        <th style="padding: 8px 12px; font-weight: 700;">Current Value</th>
-                                    </tr>
+                                    <tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Value</th></tr>
                                 </thead>
                                 <tbody id="fieldsTableBody"></tbody>
                             </table>
                         </div>
                     </div>
+                    <ul id="flattenNotes" class="issue-list" style="display: none;"></ul>
+                </div>
 
-                    <ul id="flattenNotes" style="display: none; margin: 0 0 20px; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere;"></ul>
+                <div class="settings-group">
+                    <ul class="ticks">
+                        <li><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Text, ticks, signatures and marks become part of the page</span></li>
+                        <li><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Nobody can edit or clear them afterwards</span></li>
+                        <li><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Links keep working</span></li>
+                    </ul>
+                </div>
 
-                    <!-- Action Bar -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 2px solid var(--dp-color-ink); padding-top: 20px;">
-                        <p style="font-size: 13px; opacity: 0.8; max-width: 500px; margin: 0;">
-                            Flattening permanently draws all entered text, ticks, signatures, and annotations into the page. They cannot be edited or cleared afterwards. Links keep working.
-                        </p>
-                        <button class="btn btn-primary" id="executeFlattenBtn" style="min-width: 200px;">
-                            <span class="material-symbols-outlined">lock</span> Flatten & Lock PDF
-                        </button>
-                    </div>
+                <button type="button" class="btn btn-primary" id="executeFlattenBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">lock</span> Flatten PDF</button>
 
-                    <!-- Result Panel -->
-                    <div id="flattenResultPanel" style="display: none; margin-top: 24px; padding: 16px; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); justify-content: space-between; align-items: center; gap: 16px;">
+                <div id="flattenResultPanel" class="result-section" style="display: none;">
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <span style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #15803d; display: block;">✔ PDF Flattened</span>
-                            <span id="flattenResultInfo" style="font-size: 13px; opacity: 0.85;"></span>
-                            <ul id="flattenResultNotes" style="display: none; margin: 8px 0 0; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere;"></ul>
+                            <strong>Your flattened PDF is ready</strong>
+                            <p id="flattenResultInfo"></p>
+                            <ul id="flattenResultNotes" class="issue-list" style="display: none;"></ul>
                         </div>
-                        <button class="btn btn-primary" id="downloadFlattenedBtn">
-                            <span class="material-symbols-outlined">download</span> Download Flattened PDF
-                        </button>
+                    </div>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-success" id="downloadFlattenedBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download flattened PDF</button>
                     </div>
                 </div>
             </div>
-        </div>
-    `;
+        `;
 
     // Elements
-    const backBtn = document.getElementById('backToHomeBtn');
     const dropzone = document.getElementById('flattenDropzone');
     const fileInput = document.getElementById('flattenFileInput');
-    const browseBtn = document.getElementById('browseBtn');
+    const fileInfo = document.getElementById('flattenFileInfo');
     const panel = document.getElementById('flattenPanel');
     const changeFileBtn = document.getElementById('changeFileBtn');
     const auditSummary = document.getElementById('formAuditSummary');
@@ -111,26 +84,20 @@ function renderFlattenTool() {
     const resultNotes = document.getElementById('flattenResultNotes');
     const downloadBtn = document.getElementById('downloadFlattenedBtn');
 
-    // Navigation
-    backBtn.addEventListener('click', () => {
-        if (typeof Router !== 'undefined') Router.navigate('home');
-    });
-
-    if (browseBtn) browseBtn.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('click', () => fileInput.click());
 
     dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropzone.style.background = '#e5e5e5';
+        dropzone.classList.add('dragover');
     });
 
     dropzone.addEventListener('dragleave', () => {
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
     });
 
     dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             handleFileSelect(e.dataTransfer.files[0]);
         }
@@ -155,7 +122,8 @@ function renderFlattenTool() {
         currentFile = null;
         clearResult();
         panel.style.display = 'none';
-        dropzone.style.display = 'block';
+        fileInfo.style.display = 'none';
+        executeBtn.disabled = true;
     }
 
     function showNotes(list, notes) {
@@ -166,8 +134,8 @@ function renderFlattenTool() {
     function setBusy(isBusy) {
         executeBtn.disabled = isBusy;
         executeBtn.innerHTML = isBusy
-            ? '<span class="material-symbols-outlined">hourglass_empty</span> Flattening...'
-            : '<span class="material-symbols-outlined">lock</span> Flatten & Lock PDF';
+            ? '<span class="material-symbols-outlined" aria-hidden="true">hourglass_empty</span> Flattening...'
+            : '<span class="material-symbols-outlined" aria-hidden="true">lock</span> Flatten PDF';
     }
 
     function countItems(fieldCount, annotationCount) {
@@ -179,7 +147,7 @@ function renderFlattenTool() {
 
     async function handleFileSelect(file) {
         if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-            alert('Please select a valid PDF document.');
+            showToast('error', 'Please choose a PDF file.');
             return;
         }
 
@@ -189,9 +157,9 @@ function renderFlattenTool() {
         setBusy(false);
         executeBtn.disabled = true; // Until the file has been read
         document.getElementById('pdfFileName').textContent = file.name;
-        dropzone.style.display = 'none';
+        fileInfo.style.display = 'flex';
         panel.style.display = 'block';
-        auditSummary.textContent = 'Inspecting document structure...';
+        auditSummary.textContent = 'Looking for form fields...';
         fieldsTableBody.innerHTML = '';
         showNotes(notesList, []);
 
@@ -204,7 +172,7 @@ function renderFlattenTool() {
             if (version !== fileVersion || !panel.isConnected) return;
             console.error('Audit failed:', e);
             resetFile();
-            alert('Could not open this PDF: ' + e.message);
+            showToast('error', 'Could not open this PDF: ' + e.message);
         }
     }
 
@@ -216,20 +184,20 @@ function renderFlattenTool() {
         })));
 
         auditSummary.textContent = rows.length
-            ? `Found ${countItems(audit.fieldCount, audit.annotations.length)} across ${audit.pageCount} page(s).`
-            : `Document has ${audit.pageCount} page(s). No form fields or annotations found.`;
+            ? `Found ${countItems(audit.fieldCount, audit.annotations.length)} on ${audit.pageCount} page${audit.pageCount === 1 ? '' : 's'}.`
+            : `${audit.pageCount} page${audit.pageCount === 1 ? '' : 's'}. No form fields or annotations found.`;
 
         fieldsTableBody.innerHTML = rows.slice(0, MAX_ROWS).map(f => `
-            <tr style="border-bottom: 1px solid #e0e0e0;">
-                <td style="padding: 8px 12px; font-weight: 700;">${FileHelpers.escapeHtml(f.name)}</td>
-                <td style="padding: 8px 12px; opacity: 0.8;">${FileHelpers.escapeHtml(f.type)}</td>
-                <td style="padding: 8px 12px; font-family: monospace;">${FileHelpers.escapeHtml(f.value || '—')}</td>
+            <tr>
+                <td>${FileHelpers.escapeHtml(f.name)}</td>
+                <td>${FileHelpers.escapeHtml(f.type)}</td>
+                <td>${FileHelpers.escapeHtml(f.value || '—')}</td>
             </tr>
         `).join('');
         if (rows.length === 0 || rows.length > MAX_ROWS) {
             fieldsTableBody.innerHTML += `
                 <tr>
-                    <td colspan="3" style="padding: 16px; text-align: center; opacity: 0.7;">${rows.length ? `And ${rows.length - MAX_ROWS} more.` : 'Nothing to flatten in this document.'}</td>
+                    <td colspan="3" class="empty-row">${rows.length ? `And ${rows.length - MAX_ROWS} more.` : 'Nothing to flatten in this document.'}</td>
                 </tr>
             `;
         }
@@ -259,14 +227,14 @@ function renderFlattenTool() {
                 ? `Drawn into the page: ${countItems(report.fieldCount, report.annotationCount)}.`
                 : 'No visible form fields or annotations had to be drawn into the page.';
             showNotes(resultNotes, FlattenEngine.describeWarnings(report));
-            resultPanel.style.display = 'flex';
+            resultPanel.style.display = 'block';
             if (typeof window.incrementFileCount === 'function') {
                 window.incrementFileCount();
             }
         } catch (err) {
             if (version !== fileVersion || !panel.isConnected) return;
             console.error('Flatten error:', err);
-            alert('Error flattening document: ' + err.message);
+            showToast('error', 'Could not flatten this PDF: ' + err.message);
         } finally {
             if (version === fileVersion) setBusy(false);
         }

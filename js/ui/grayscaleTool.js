@@ -17,109 +17,66 @@ function renderGrayscaleTool() {
     let convertedPdfBytes = null;
 
     container.innerHTML = `
-        <div class="tool-workspace">
-            <div class="tool-header">
-                <button class="btn btn-secondary btn-sm" id="backToHomeBtn">
-                    <span class="material-symbols-outlined">arrow_back</span> Back
-                </button>
-                <div class="tool-title-group">
-                    <span class="tool-index">04 / PRINT OPTIMIZER</span>
-                    <h2>Grayscale & Monochrome PDF</h2>
-                    <p>Convert color documents to high-contrast grayscale or pure black & white to save toner and reduce file size.</p>
-                </div>
-            </div>
-
-            <div class="tool-main-grid" style="display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 960px; margin: 0 auto;">
-                <!-- Upload Dropzone -->
-                <div class="upload-dropzone" id="grayscaleDropzone" style="border: 2px dashed var(--dp-color-ink); padding: 48px 24px; text-align: center; cursor: pointer; background: var(--dp-color-surface);">
-                    <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 12px; display: block;">print</span>
-                    <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Select or Drop PDF Document</h3>
-                    <p style="font-size: 14px; opacity: 0.7; margin-bottom: 16px;">Files are processed 100% locally in your browser. Nothing is uploaded.</p>
-                    <div class="upload-text" style="font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 8px;">Drop your PDF here or click to browse</div>
-                    <input type="file" id="grayscaleFileInput" accept=".pdf,application/pdf" style="display: none;">
+            <div class="tool-page">
+                <div class="upload-area" id="grayscaleDropzone">
+                    <input type="file" id="grayscaleFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Turn color pages gray, or pure black and white to save toner.</p>
                 </div>
 
-                <!-- Controls & Preview Panel (Hidden initially) -->
-                <div id="grayscalePanel" style="display: none; border: 2px solid var(--dp-color-ink); padding: 24px; background: var(--dp-color-ground);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 16px; margin-bottom: 20px;">
+                <div id="grayscaleFileInfo" class="file-info" style="display: none;">
+                    <div class="file-text"><strong id="pdfFileName"></strong><span id="pdfFileSize"></span></div>
+                    <button type="button" class="remove-file-btn" id="changeFileBtn" aria-label="Remove this file" title="Remove this file"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+                </div>
+
+                <div class="settings-group" id="grayscalePanel">
+                    <div class="field">
+                        <label for="grayscaleMode">Convert to</label>
+                        <select id="grayscaleMode">
+                            <option value="grayscale">Grayscale (Keeps photos clear)</option>
+                            <option value="monochrome">Black and white (For text and forms)</option>
+                        </select>
+                    </div>
+                    <div id="thresholdGroup" class="field" style="display: none;">
+                        <div class="field-top"><label for="thresholdSlider">Threshold</label><span id="threshVal">128</span></div>
+                        <input type="range" id="thresholdSlider" min="50" max="220" value="128">
+                        <p class="hint-text">Higher makes light text darker. Lower clears a speckled background.</p>
+                    </div>
+                    <div class="field">
+                        <label for="qualitySelect">Quality</label>
+                        <select id="qualitySelect">
+                            <option value="0.85">Balanced (85% quality)</option>
+                            <option value="0.95">High (95% quality)</option>
+                            <option value="0.65">Smallest file (65% quality)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="startConvertBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">tune</span> Convert PDF</button>
+
+                <div class="progress-container" id="progressContainer" role="status">
+                    <div class="progress-bar" id="progressBar"></div>
+                    <div class="progress-text"><span id="progressStatus">Converting pages...</span> <span id="progressPercent">0%</span></div>
+                </div>
+
+                <div id="resultPanel" class="result-section" style="display: none;">
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong id="pdfFileName" style="font-size: 16px; display: block;">document.pdf</strong>
-                            <span id="pdfFileSize" style="font-size: 13px; opacity: 0.7;">0 KB</span>
-                        </div>
-                        <button class="btn btn-secondary btn-sm" id="changeFileBtn">Change File</button>
-                    </div>
-
-                    <!-- Optimization Settings -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 24px;">
-                        <div>
-                            <label style="display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Optimization Mode</label>
-                            <select id="grayscaleMode" style="width: 100%; padding: 10px; border: 2px solid var(--dp-color-ink); background: var(--dp-color-ground); font-weight: 700;">
-                                <option value="grayscale">Grayscale (256 Shades of Gray)</option>
-                                <option value="monochrome">Pure Monochrome (High-Contrast B&W)</option>
-                            </select>
-                            <small style="display: block; margin-top: 6px; font-size: 12px; opacity: 0.75;">Grayscale preserves photos; Monochrome saves maximum toner for forms/text.</small>
-                        </div>
-
-                        <div id="thresholdGroup" style="display: none;">
-                            <label style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">
-                                <span>B&W Contrast Threshold</span>
-                                <span id="threshVal">128</span>
-                            </label>
-                            <input type="range" id="thresholdSlider" min="50" max="220" value="128" style="width: 100%;">
-                            <small style="display: block; margin-top: 6px; font-size: 12px; opacity: 0.75;">Higher values darken light text; lower values clear background scan noise.</small>
-                        </div>
-
-                        <div>
-                            <label style="display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Export Quality</label>
-                            <select id="qualitySelect" style="width: 100%; padding: 10px; border: 2px solid var(--dp-color-ink); background: var(--dp-color-ground); font-weight: 700;">
-                                <option value="0.85">Balanced Print (85% Quality)</option>
-                                <option value="0.95">High Definition Archival (95% Quality)</option>
-                                <option value="0.65">Maximum Compression (65% Quality)</option>
-                            </select>
+                            <strong>Your PDF is ready</strong>
+                            <p id="sizeComparison"></p>
                         </div>
                     </div>
-
-                    <!-- Progress Rail -->
-                    <div id="progressContainer" style="display: none; margin-bottom: 20px;">
-                        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
-                            <span id="progressStatus">Converting pages...</span>
-                            <span id="progressPercent">0%</span>
-                        </div>
-                        <div style="height: 8px; width: 100%; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink);">
-                            <div id="progressBar" style="height: 100%; width: 0%; background: var(--dp-color-ink); transition: width 0.15s ease;"></div>
-                        </div>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div style="display: flex; gap: 12px; align-items: center; justify-content: flex-end;">
-                        <button class="btn btn-primary" id="startConvertBtn" style="min-width: 200px;">
-                            <span class="material-symbols-outlined">tune</span> Convert to Grayscale
-                        </button>
-                    </div>
-
-                    <!-- Result Panel -->
-                    <div id="resultPanel" style="display: none; margin-top: 24px; padding-top: 24px; border-top: 2px solid var(--dp-color-ink);">
-                        <div style="background: var(--dp-color-surface); padding: 16px; margin-bottom: 16px; border: 1px solid var(--dp-color-ink); display: flex; justify-content: space-between; align-items: center;">
-                            <div>
-                                <span style="font-size: 12px; text-transform: uppercase; font-weight: 700; display: block; color: #15803d;">✔ Optimization Complete</span>
-                                <span id="sizeComparison" style="font-size: 14px; font-weight: 700;">Reduced from 0 KB to 0 KB</span>
-                            </div>
-                            <button class="btn btn-primary" id="downloadGrayscaleBtn">
-                                <span class="material-symbols-outlined">download</span> Download PDF
-                            </button>
-                        </div>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-success" id="downloadGrayscaleBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download PDF</button>
                     </div>
                 </div>
             </div>
-        </div>
-    `;
+        `;
 
     // Elements
-    const backBtn = document.getElementById('backToHomeBtn');
     const dropzone = document.getElementById('grayscaleDropzone');
     const fileInput = document.getElementById('grayscaleFileInput');
-    const browseBtn = document.getElementById('browseBtn');
-    const panel = document.getElementById('grayscalePanel');
+    const fileInfo = document.getElementById('grayscaleFileInfo');
     const changeFileBtn = document.getElementById('changeFileBtn');
     const modeSelect = document.getElementById('grayscaleMode');
     const thresholdGroup = document.getElementById('thresholdGroup');
@@ -135,27 +92,21 @@ function renderGrayscaleTool() {
     const sizeComparison = document.getElementById('sizeComparison');
     const downloadBtn = document.getElementById('downloadGrayscaleBtn');
 
-    // Navigation
-    backBtn.addEventListener('click', () => {
-        if (typeof Router !== 'undefined') Router.navigate('home');
-    });
-
     // Click and Drop
-    if (browseBtn) browseBtn.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('click', () => fileInput.click());
 
     dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropzone.style.background = '#e5e5e5';
+        dropzone.classList.add('dragover');
     });
 
     dropzone.addEventListener('dragleave', () => {
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
     });
 
     dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             handleFileSelect(e.dataTransfer.files[0]);
         }
@@ -171,13 +122,13 @@ function renderGrayscaleTool() {
         currentFile = null;
         convertedPdfBytes = null;
         fileInput.value = '';
-        panel.style.display = 'none';
-        dropzone.style.display = 'block';
+        fileInfo.style.display = 'none';
+        startConvertBtn.disabled = true;
         resultPanel.style.display = 'none';
     });
 
     modeSelect.addEventListener('change', () => {
-        thresholdGroup.style.display = modeSelect.value === 'monochrome' ? 'block' : 'none';
+        thresholdGroup.style.display = modeSelect.value === 'monochrome' ? 'grid' : 'none';
     });
 
     thresholdSlider.addEventListener('input', () => {
@@ -192,7 +143,7 @@ function renderGrayscaleTool() {
 
     function handleFileSelect(file) {
         if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-            alert('Please select a valid PDF document.');
+            showToast('error', 'Please choose a PDF file');
             return;
         }
 
@@ -202,8 +153,9 @@ function renderGrayscaleTool() {
         document.getElementById('pdfFileName').textContent = file.name;
         document.getElementById('pdfFileSize').textContent = formatBytes(file.size);
 
-        dropzone.style.display = 'none';
-        panel.style.display = 'block';
+        convertedPdfBytes = null;
+        fileInfo.style.display = 'flex';
+        startConvertBtn.disabled = false;
         resultPanel.style.display = 'none';
     }
 
@@ -239,9 +191,9 @@ function renderGrayscaleTool() {
 
             let diffText = '';
             if (diff > 0) {
-                diffText = `Reduced from ${formatBytes(originalSize)} to ${formatBytes(newSize)} (-${pctReduced}%)`;
+                diffText = `Reduced from ${formatBytes(originalSize)} to ${formatBytes(newSize)} (${pctReduced}% smaller)`;
             } else {
-                diffText = `Processed: ${formatBytes(newSize)} (High-contrast print ready)`;
+                diffText = `The new file is ${formatBytes(newSize)}`;
             }
 
             sizeComparison.textContent = diffText;
@@ -251,7 +203,7 @@ function renderGrayscaleTool() {
             }
         } catch (err) {
             console.error('Grayscale conversion error:', err);
-            alert('Error converting PDF: ' + err.message);
+            showToast('error', 'Error converting PDF: ' + err.message);
         } finally {
             startConvertBtn.disabled = false;
             progressContainer.style.display = 'none';

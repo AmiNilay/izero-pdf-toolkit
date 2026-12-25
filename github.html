@@ -1,97 +1,111 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GitHub - iZeroPDF</title>
-    <link rel="stylesheet" href="css/main.css">
-    <link rel="stylesheet" href="css/theme-light.css" id="themeStyles">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <meta name="description" content="The source code of iZeroPDF is on GitHub.">
+    <meta name="theme-color" content="#F6F9FF">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon_io/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/favicon_io/apple-touch-icon.png">
+    <!-- Set the theme before anything is drawn, so the page never flashes the wrong one -->
+    <script>
+        (function() {
+            var theme = null;
+            try { theme = localStorage.getItem('izero-pdf-theme'); } catch (e) {}
+            if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="preload" href="assets/fonts/izero-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+    <link rel="stylesheet" href="css/base.css?v=2.6.0">
+    <link rel="stylesheet" href="css/pages.css?v=2.6.0">
 </head>
 <body>
-    <nav class="navbar" id="navbar">
-        <div class="nav-container">
-            <a href="/" class="nav-brand">
-                <img src="assets/icons/logo-light.png" alt="iZeroPDF Logo" class="logo logo-light">
-                <img src="assets/icons/logo-dark.png" alt="iZeroPDF Logo" class="logo logo-dark">
-                <span class="brand-text">iZeroPDF</span>
-                <span class="offline-badge"><span class="dot"></span> Offline</span>
-            </a>
-            <div class="nav-controls">
-                <button class="theme-btn" id="themeToggle" aria-label="Toggle theme">
-                    <span class="material-symbols-outlined">dark_mode</span>
-                </button>
-            </div>
-        </div>
-    </nav>
+    <a class="skip" href="#main">Skip to the text</a>
 
-    <main class="container">
-        <div class="page-content">
-            <div class="page-header">
-                <span class="page-icon material-symbols-outlined">code</span>
-                <h1>GitHub Repository</h1>
-                <p>Fork, star, and contribute to iZeroPDF on GitHub.</p>
+    <!-- Icon sprite. Colours come from the category classes in css/tokens.css -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <linearGradient id="gorg" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#4E93FF"/><stop offset="1" stop-color="#0A4FF0"/></linearGradient>
+            <linearGradient id="gcon" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#1CC9B6"/><stop offset="1" stop-color="#00807F"/></linearGradient>
+            <linearGradient id="gshr" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFB03A"/><stop offset="1" stop-color="#F06A00"/></linearGradient>
+            <linearGradient id="gpro" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FF5C88"/><stop offset="1" stop-color="#DB0E4B"/></linearGradient>
+            <linearGradient id="gimg" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#957BFF"/><stop offset="1" stop-color="#5A38EA"/></linearGradient>
+            <linearGradient id="paper" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#E6EAFB"/></linearGradient>
+        </defs>
+        <symbol id="i-split" viewBox="0 0 48 48"><path class="i-b" d="M9.5 6H20v36H9.500A4.5 4.5 0 0 1 5 37.500v-27A4.5 4.5 0 0 1 9.5 6z"/><path class="i-f" d="M28 6h7l8 8v23.500a4.5 4.5 0 0 1-4.5 4.500H28z"/><path class="i-sf" d="M24 5v4M24 15v4M24 25v4M24 35v4"/><path class="i-sw" d="M33 21l4 4-4 4"/></symbol>
+    </svg>
+
+    <div class="band" aria-hidden="true"></div>
+
+    <header class="top wrap" id="navbar">
+        <a class="brand" href="./">
+            <img class="logo-light" src="assets/img/logo-light.webp" alt="" width="36" height="32">
+            <img class="logo-dark" src="assets/img/logo-dark.webp" alt="" width="36" height="32">
+            iZeroPDF
+        </a>
+        <nav aria-label="Tool groups">
+            <a href="./#organize">Organize</a>
+            <a href="./#convert">Convert</a>
+            <a href="./#shrink">Shrink and print</a>
+            <a href="./#protect">Protect</a>
+            <a href="./#images">Images</a>
+        </nav>
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="Switch between light and dark theme">
+            <svg class="ui moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11z"/></svg>
+            <svg class="ui sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        </button>
+    </header>
+
+    <main class="wrap org" id="main" tabindex="-1">
+        <div class="ttl">
+            <svg class="ic" aria-hidden="true"><use href="#i-split"/></svg>
+            <div>
+                <a class="back" href="./"><svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All tools</a>
+                <h1>GitHub</h1>
             </div>
-            
-            <div class="page-body">
-                <div class="github-info">
-                    <div class="github-repo">
-                        <h2>izero-pdf-toolkit</h2>
-                        <p>Your PDF & Image Toolkit - 100% Offline, 100% Private</p>
-                        <div class="github-links">
-                            <a href="https://github.com/AmiNilay/izero-pdf-toolkit" target="_blank" class="btn btn-primary">
-                                <span class="material-symbols-outlined">open_in_new</span> View Repository
-                            </a>
-                            <a href="https://github.com/AmiNilay/izero-pdf-toolkit" target="_blank" class="btn btn-outline">
-                                <span class="material-symbols-outlined">star</span> Star
-                            </a>
-                            <a href="https://github.com/AmiNilay/izero-pdf-toolkit" target="_blank" class="btn btn-outline">
-                                <span class="material-symbols-outlined">fork_right</span> Fork
-                            </a>
-                        </div>
-                    </div>
-                    
-                    <div class="github-features">
-                        <h3>Repository Features</h3>
-                        <ul>
-                            <li>📄 Full source code</li>
-                            <li>🔧 Issue tracking</li>
-                            <li>📚 Documentation</li>
-                            <li>🔄 Pull requests</li>
-                            <li>📊 Project board</li>
-                            <li>🔒 Security advisories</li>
-                        </ul>
-                    </div>
+            <p class="about">Where iZeroPDF is built, in the open.</p>
+        </div>
+
+        <div class="paper">
+            <section class="repo">
+                <h2>izero-pdf-toolkit</h2>
+                <p>The full source code of this site, its documentation and its list of known problems.</p>
+                <p class="acts"><a href="https://github.com/AmiNilay/izero-pdf-toolkit" target="_blank" rel="noopener" class="btn btn-primary">Open the repository<svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg></a> <a href="https://github.com/AmiNilay/izero-pdf-toolkit/issues" target="_blank" rel="noopener" class="btn btn-secondary">See the issues<svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg></a></p>
+            </section>
+            <section class="part">
+                <h2>What you can do there</h2>
+                <div>
+                    <ul>
+                    <li><strong>Star it</strong> so you can find it again.</li>
+                    <li><strong>Fork it</strong> to make your own version.</li>
+                    <li><strong>Open an issue</strong> for a bug or an idea.</li>
+                    <li><strong>Send a pull request</strong> with a fix.</li>
+                    </ul>
                 </div>
-            </div>
+            </section>
         </div>
     </main>
 
     <footer class="footer">
-        <div class="footer-content">
-            <div class="footer-brand">
-                <img src="assets/icons/logo-light.png" alt="iZeroPDF Logo" class="footer-logo footer-logo-light">
-                <img src="assets/icons/logo-dark.png" alt="iZeroPDF Logo" class="footer-logo footer-logo-dark">
-                <span class="footer-brand-text">iZeroPDF</span>
+        <div class="footer-in wrap">
+            <p class="footer-line">Your files stay on your device. No data is ever uploaded.</p>
+            <div class="footer-bar">
+                <a class="brand" href="./"><img src="assets/img/logo-dark.webp" alt="" width="36" height="32">iZeroPDF</a>
                 <span class="footer-version">v2.5.0</span>
+                <nav class="footer-links" aria-label="About iZeroPDF">
+                    <a class="footer-link" href="privacy.html">Privacy</a>
+                    <a class="footer-link" href="open-source.html">Open Source</a>
+                    <a class="footer-link" href="github.html" aria-current="page">GitHub</a>
+                    <a class="footer-link" href="license.html">License</a>
+                    <a class="footer-link" href="support.html">Support</a>
+                </nav>
             </div>
-            <div class="footer-links">
-                <a href="/privacy.html" class="footer-link">Privacy</a>
-                <span class="footer-divider">·</span>
-                <a href="/open-source.html" class="footer-link">Open Source</a>
-                <span class="footer-divider">·</span>
-                <a href="/github.html" class="footer-link">GitHub</a>
-                <span class="footer-divider">·</span>
-                <a href="/license.html" class="footer-link">License</a>
-                <span class="footer-divider">·</span>
-                <a href="/support.html" class="footer-link">Support</a>
-            </div>
-            <p class="footer-copy">All processing runs locally in your browser. No data is ever uploaded.</p>
         </div>
     </footer>
-    <script src="js/app.js"></script>
+
+    <script src="js/app.js?v=2.6.0"></script>
 </body>
 </html>

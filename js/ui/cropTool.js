@@ -16,21 +16,16 @@ const CropToolController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>✂️ Crop Image</h2>
-                    <p>Select an area to crop from your image</p>
-                </div>
-
                 <div class="upload-area" id="cropUploadArea">
-                    <input type="file" style="display: none;" id="cropFileInput" accept="image/*">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop an image here or click to browse</div>
-                    <div class="upload-hint">Click and drag on the image to select crop area</div>
+                    <input type="file" id="cropFileInput" accept="image/*" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Opens JPG, PNG, WebP, BMP and GIF</p>
                 </div>
 
                 <div id="cropFileInfo" class="file-info" style="display: none;">
                     <span id="cropFileDetails"></span>
                 </div>
+
+                <p id="cropInfo" class="crop-info" style="display: none;">Drag on the picture to choose what to keep, or type the exact numbers.</p>
 
                 <div class="crop-workspace" style="display: none;">
                     <div class="canvas-wrapper">
@@ -38,62 +33,38 @@ const CropToolController = (function() {
                     </div>
                 </div>
 
-                <div class="settings-group" id="cropSettings" style="display: none;">
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">tune</span> Crop Coordinates
-                        </label>
-                        <div class="coordinate-grid">
-                            <div class="coord-input">
-                                <span>X</span>
-                                <input type="number" id="cropX" value="0" min="0">
-                            </div>
-                            <div class="coord-input">
-                                <span>Y</span>
-                                <input type="number" id="cropY" value="0" min="0">
-                            </div>
-                            <div class="coord-input">
-                                <span>Width</span>
-                                <input type="number" id="cropWidth" value="100" min="1">
-                            </div>
-                            <div class="coord-input">
-                                <span>Height</span>
-                                <input type="number" id="cropHeight" value="100" min="1">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="settings-row" style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px;">
-                        <label class="setting-checkbox">
-                            <input type="checkbox" id="aspectLock">
-                            <span class="material-symbols-outlined">lock</span> Lock Aspect Ratio
-                        </label>
-                        <label class="setting-checkbox">
-                            <input type="checkbox" id="showGrid" checked>
-                            <span class="material-symbols-outlined">grid_on</span> Show Grid
-                        </label>
-                    </div>
+                <div class="preview-area" id="cropPreview" style="display: none;">
+                    <h3>Cropped result</h3>
+                    <div id="cropResult" class="preview-box checker"></div>
                 </div>
 
-                <div class="result-actions" id="cropActions" style="display: none; gap: 12px; flex-wrap: wrap; margin-top: 20px;">
-                    <button class="btn btn-primary btn-lg" id="applyCropBtn" style="flex: 1; min-width: 150px;">
-                        <span class="material-symbols-outlined">crop</span> Apply Crop
-                    </button>
-                    <button class="btn btn-secondary btn-lg" id="resetCropBtn" style="flex: 1; min-width: 150px;">
-                        <span class="material-symbols-outlined">refresh</span> Reset
-                    </button>
-                    <button class="btn btn-success btn-lg" id="downloadCropBtn" disabled style="flex: 1; min-width: 150px;">
-                        <span class="material-symbols-outlined">download</span> Download Cropped
-                    </button>
-                </div>
-
-                <div id="cropInfo" class="crop-info" style="display: none;">
-                    Click and drag on the image to select the crop area.
-                </div>
-
-                <div class="preview-area" id="cropPreview" style="display: none; margin-top: 32px;">
-                    <h4 style="margin-bottom: 16px; font-weight: 600;">Cropped Result</h4>
-                    <div id="cropResult" style="text-align: center; background: var(--md-sys-color-surface-container, #f9fafb); padding: 20px; border-radius: 12px; border: 1px solid var(--md-sys-color-outline-variant, #e5e7eb);">
+                <div class="settings-group" id="cropSettings">
+                    <div class="field-pair">
+                        <div class="field">
+                        <label for="cropX">Left</label>
+                        <input id="cropX" type="number" value="0" min="0">
                     </div>
+                        <div class="field">
+                        <label for="cropY">Top</label>
+                        <input id="cropY" type="number" value="0" min="0">
+                    </div>
+                        <div class="field">
+                        <label for="cropWidth">Width</label>
+                        <input id="cropWidth" type="number" value="100" min="1">
+                    </div>
+                        <div class="field">
+                        <label for="cropHeight">Height</label>
+                        <input id="cropHeight" type="number" value="100" min="1">
+                    </div>
+                    </div>
+                    <label><input type="checkbox" id="aspectLock"> Lock aspect ratio</label>
+                    <label><input type="checkbox" id="showGrid" checked> Show grid</label>
+                </div>
+
+                <div class="result-actions" id="cropActions">
+                    <button type="button" class="btn btn-primary main-action" id="applyCropBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">crop</span> Crop image</button>
+                    <button type="button" class="btn btn-success" id="downloadCropBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Download image</button>
+                    <button type="button" class="btn btn-secondary" id="resetCropBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Reset selection</button>
                 </div>
             </div>
         `;
@@ -228,21 +199,22 @@ const CropToolController = (function() {
                 
                 // Show workspace and settings
                 document.querySelector('.crop-workspace').style.display = 'block';
-                document.getElementById('cropSettings').style.display = 'block';
-                document.getElementById('cropActions').style.display = 'flex';
-                document.getElementById('cropInfo').style.display = 'flex';
+                document.getElementById('cropInfo').style.display = 'block';
+                document.getElementById('applyCropBtn').disabled = false;
+                document.getElementById('resetCropBtn').disabled = false;
                 
                 // Update file info
                 const infoDiv = document.getElementById('cropFileInfo');
                 const details = document.getElementById('cropFileDetails');
                 if (infoDiv && details) {
                     infoDiv.style.display = 'block';
-                    details.textContent = '🖼️ ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+                    details.textContent = file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
                 }
                 
                 showToast('success', 'Image loaded. Click and drag to select crop area.');
             }
             
+            croppedCanvas = null;
             document.getElementById('downloadCropBtn').disabled = true;
             document.getElementById('cropPreview').style.display = 'none';
         } catch (error) {
@@ -266,8 +238,7 @@ const CropToolController = (function() {
                     result.innerHTML = '';
                     const img = document.createElement('img');
                     img.src = croppedCanvas.toDataURL('image/png');
-                    img.style.maxWidth = '100%';
-                    img.style.maxHeight = '400px';
+                    img.alt = 'Cropped result';
                     result.appendChild(img);
                 }
                 // Enable download

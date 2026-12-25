@@ -31,96 +31,98 @@ const CompressToolController = (function() {
         currentFileType = null;
         isCompressing = false;
 
+        var presetButtons = SIZE_PRESETS.map(function(preset) {
+            return '<button type="button" class="btn btn-secondary btn-sm size-preset-btn" data-size="' + preset.value + '" aria-pressed="false">' + preset.label + '</button>';
+        }).join('');
+
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>📦 Compress Files</h2>
-                    <p>Reduce file size for PDFs and images</p>
-                </div>
-
                 <div class="upload-area" id="compressUploadArea">
-                    <input type="file" style="display: none;" id="compressFileInput" accept=".pdf,application/pdf,image/*">
-                    <div class="upload-icon material-symbols-outlined">upload_file</div>
-                    <div class="upload-text">Drop a PDF or image here or click to browse</div>
-                    <div class="upload-hint">Supports PDF, JPG, PNG, WebP</div>
+                    <input type="file" id="compressFileInput" accept=".pdf,application/pdf,image/*" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">PDF, JPG, PNG or WebP. Nothing is uploaded.</p>
                 </div>
 
                 <div id="compressFileInfo" class="file-info" style="display: none;">
                     <span id="compressFileDetails"></span>
                 </div>
 
-                <div class="settings-group">
-                    <label class="settings-label">Compression Mode</label>
-                    <div class="mode-toggle">
-                        <button class="btn btn-primary btn-sm compression-mode active" data-mode="quality">
-                            <span class="material-symbols-outlined">tune</span> Quality Based
-                        </button>
-                        <button class="btn btn-secondary btn-sm compression-mode" data-mode="size">
-                            <span class="material-symbols-outlined">target</span> Target Size
-                        </button>
+                <div id="compressPreview" class="preview-section" style="display: none;">
+                    <div class="preview-comparison">
+                        <div>
+                            <h3>Original</h3>
+                            <div id="originalPreview" class="preview-box"></div>
+                        </div>
+                        <div>
+                            <h3>Compressed</h3>
+                            <div id="compressedPreview" class="preview-box"></div>
+                        </div>
                     </div>
                 </div>
 
-                <div id="qualitySettings" class="settings-group">
-                    <label id="compressLevelLabel">
-                        <span class="material-symbols-outlined">signal_cellular_alt</span>
-                        Compression Level:
+                <div class="settings-group">
+                    <span class="settings-label">Aim for</span>
+                    <div class="mode-toggle" role="group" aria-label="Aim for">
+                        <button type="button" class="btn compression-mode active" data-mode="quality" aria-pressed="true">Quality</button>
+                        <button type="button" class="btn compression-mode" data-mode="size" aria-pressed="false">File size</button>
+                    </div>
+                </div>
+
+                <div class="settings-group" id="qualitySettings">
+                    <div id="compressLevelLabel"><div class="field">
+                        <label for="compressLevel">Compression level</label>
                         <select id="compressLevel">
-                            <option value="lossless">Lossless (file structure only)</option>
-                            <option value="balanced" selected>Balanced (images for 150 DPI)</option>
-                            <option value="maximum">Maximum (images for 96 DPI)</option>
+                            <option value="lossless">Lossless (Only the file structure)</option>
+                            <option value="balanced" selected>Balanced (Pictures at 150 DPI)</option>
+                            <option value="maximum">Maximum (Pictures at 96 DPI)</option>
                         </select>
-                    </label>
-                    <label id="imageQualityLabel">
-                        <span class="material-symbols-outlined">high_quality</span>
-                        Image Quality:
+                    </div></div>
+                    <div id="imageQualityLabel"><div class="field">
+                        <div class="field-top"><label for="compressQuality">Picture quality</label><span id="qualityValue">75%</span></div>
                         <input type="range" id="compressQuality" min="10" max="100" value="75">
-                        <span id="qualityValue">75%</span>
-                    </label>
+                    </div></div>
                     <p class="hint-text" id="qualityHint"></p>
                 </div>
 
-                <div id="sizeSettings" class="settings-group" style="display: none;">
-                    <label class="settings-label">Target File Size</label>
-                    <div class="preset-buttons">
-                        ${SIZE_PRESETS.map(function(preset) {
-                            return `<button class="btn btn-secondary btn-sm size-preset-btn" data-size="${preset.value}">${preset.label}</button>`;
-                        }).join('')}
+                <div class="settings-group" id="sizeSettings" style="display: none;">
+                    <span class="settings-label">Largest file size</span>
+                    <div class="preset-buttons sizes">
+                        ${presetButtons}
                     </div>
                     <div class="custom-size-input">
-                        <label>
-                            Custom Size:
+                        <label for="targetSizeInput">Or your own size</label>
+                        <div class="size-row">
                             <input type="number" id="targetSizeInput" min="0.1" max="10240" step="any" value="50">
-                            <select id="targetSizeUnit">
+                            <select id="targetSizeUnit" aria-label="Unit" data-plain>
                                 <option value="KB">KB</option>
                                 <option value="MB">MB</option>
                             </select>
-                        </label>
-                        <button class="btn btn-primary btn-sm" id="applyTargetSizeBtn">Apply</button>
+                            <button type="button" class="btn btn-secondary" id="applyTargetSizeBtn">Set</button>
+                        </div>
                     </div>
-                    <div class="estimate-box">
-                        <span id="sizeEstimateText">Select a preset or enter a custom target size</span>
-                    </div>
+                    <div class="estimate-box" role="status"><span id="sizeEstimateText">Choose a size or type your own</span></div>
                     <p class="hint-text" id="sizeHint"></p>
                 </div>
 
                 <div class="settings-group" id="resizeSettings">
-                    <label id="resizeLabel">
-                        <input type="checkbox" id="resizeImages">
-                        <span class="material-symbols-outlined">aspect_ratio</span> Resize large images
-                    </label>
+                    <label id="resizeLabel"><input type="checkbox" id="resizeImages"> Shrink large pictures</label>
                 </div>
 
                 <div id="resizeOptions" class="resize-options" style="display: none;">
-                    <label>Max Width: <input type="number" id="maxWidth" value="1920" min="100"></label>
-                    <label>Max Height: <input type="number" id="maxHeight" value="1080" min="100"></label>
+                    <div class="field-pair">
+                        <div class="field">
+                        <label for="maxWidth">Largest width</label>
+                        <input id="maxWidth" type="number" value="1920" min="100">
+                    </div>
+                        <div class="field">
+                        <label for="maxHeight">Largest height</label>
+                        <input id="maxHeight" type="number" value="1080" min="100">
+                    </div>
+                    </div>
                 </div>
 
-                <button class="btn btn-primary" id="compressBtn" disabled>
-                    <span class="material-symbols-outlined">compress</span> Compress
-                </button>
+                <button type="button" class="btn btn-primary" id="compressBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">compress</span> Compress</button>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
@@ -138,36 +140,14 @@ const CompressToolController = (function() {
                             <span id="compressionReduction"></span>
                         </div>
                     </div>
-                    <p class="hint-text" id="compressNote"></p>
                     <div class="comparison-bar">
                         <div id="sizeComparisonBar" style="width: 100%;"></div>
                         <span id="sizeComparisonText">100%</span>
                     </div>
+                    <p class="hint-text" id="compressNote"></p>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="downloadCompressedBtn">
-                            <span class="material-symbols-outlined">download</span> Download Compressed
-                        </button>
-                        <button class="btn btn-secondary" id="compressAgainBtn">
-                            <span class="material-symbols-outlined">refresh</span> Compress Again
-                        </button>
-                    </div>
-                </div>
-
-                <div id="compressPreview" class="preview-section" style="display: none;">
-                    <h4>Preview</h4>
-                    <div class="preview-grid">
-                        <div>
-                            <p>Original</p>
-                            <div id="originalPreview" class="preview-box">
-                                <p>No preview</p>
-                            </div>
-                        </div>
-                        <div>
-                            <p>Compressed</p>
-                            <div id="compressedPreview" class="preview-box">
-                                <p>No preview</p>
-                            </div>
-                        </div>
+                        <button type="button" class="btn btn-success" id="downloadCompressedBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download compressed file</button>
+                        <button type="button" class="btn btn-secondary" id="compressAgainBtn"><span class="material-symbols-outlined" aria-hidden="true">refresh</span> Compress again</button>
                     </div>
                 </div>
             </div>
@@ -234,8 +214,8 @@ const CompressToolController = (function() {
 
         document.querySelectorAll('.compression-mode').forEach(function(btn) {
             btn.addEventListener('click', function() {
-                document.querySelectorAll('.compression-mode').forEach(function(b) { b.classList.remove('active'); });
-                this.classList.add('active');
+                document.querySelectorAll('.compression-mode').forEach(function(b) { setPressed(b, false); });
+                setPressed(this, true);
                 var mode = this.dataset.mode;
                 document.getElementById('qualitySettings').style.display = mode === 'quality' ? 'flex' : 'none';
                 document.getElementById('sizeSettings').style.display = mode === 'size' ? 'flex' : 'none';
@@ -246,8 +226,8 @@ const CompressToolController = (function() {
         document.querySelectorAll('.size-preset-btn').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 var size = parseInt(this.dataset.size);
-                document.querySelectorAll('.size-preset-btn').forEach(function(b) { b.classList.remove('active'); });
-                this.classList.add('active');
+                document.querySelectorAll('.size-preset-btn').forEach(function(b) { setPressed(b, false); });
+                setPressed(this, true);
                 targetSizeInput.value = size;
                 document.getElementById('targetSizeUnit').value = 'KB';
                 updateSizeEstimate(size, 'KB');
@@ -264,7 +244,7 @@ const CompressToolController = (function() {
                     showToast('error', 'Please enter a valid size');
                     return;
                 }
-                document.querySelectorAll('.size-preset-btn').forEach(function(b) { b.classList.remove('active'); });
+                document.querySelectorAll('.size-preset-btn').forEach(function(b) { setPressed(b, false); });
                 updateSizeEstimate(size, unit);
                 showToast('info', 'Target size set to ' + size + ' ' + unit);
             });
@@ -326,6 +306,11 @@ const CompressToolController = (function() {
         }
     }
 
+    function setPressed(btn, on) {
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on);
+    }
+
     function updateSizeEstimate(size, unit) {
         var text = document.getElementById('sizeEstimateText');
         if (!text) return;
@@ -351,8 +336,7 @@ const CompressToolController = (function() {
         var details = document.getElementById('compressFileDetails');
         if (infoDiv && details) {
             infoDiv.style.display = 'block';
-            var typeIcon = isPDF ? '📄' : '🖼️';
-            details.textContent = typeIcon + ' ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+            details.textContent = file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
         }
         clearResult();
         updateControls();
@@ -379,6 +363,7 @@ const CompressToolController = (function() {
         var version = inputVersion;
         isCompressing = true;
         compressBtn.disabled = true;
+        var buttonHtml = compressBtn.innerHTML;
         compressBtn.textContent = 'Compressing...';
 
         try {
@@ -428,7 +413,7 @@ const CompressToolController = (function() {
                 window.showProgress(false);
                 isCompressing = false;
                 compressBtn.disabled = false;
-                compressBtn.textContent = 'Compress';
+                compressBtn.innerHTML = buttonHtml;
             }
         }
     }
@@ -463,7 +448,6 @@ const CompressToolController = (function() {
 
     function showPreview(id, blob) {
         var img = FileHelpers.createPreviewImage(blob);
-        img.style.cssText = 'max-width:100%;max-height:200px;border-radius:var(--md-shape-small);';
         document.getElementById(id).replaceChildren(img);
     }
 

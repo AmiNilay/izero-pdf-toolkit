@@ -9,66 +9,44 @@ const WatermarkToolController = (function() {
     function render() {
         const container = document.getElementById('toolContent');
         if (!container) return;
+        currentImage = null;
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>💧 Watermark Image</h2>
-                    <p>Add text watermarks to your images</p>
-                </div>
-
                 <div class="upload-area" id="wmUploadArea">
-                    <input type="file" style="display: none;" id="wmFileInput" accept="image/*">
-                    <div class="upload-icon material-symbols-outlined">image</div>
-                    <div class="upload-text">Drop an image here or click to browse</div>
-                    <div class="upload-hint">Supports JPG, PNG, WebP</div>
+                    <input type="file" id="wmFileInput" accept="image/*" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Opens JPG, PNG, WebP, BMP and GIF</p>
                 </div>
 
                 <div id="wmInfo" class="file-info" style="display: none;">
                     <span id="wmFileDetails"></span>
                 </div>
 
-                <div class="canvas-container" id="wmCanvasContainer" style="display: none; margin: 24px 0; text-align: center; background: var(--md-surface-variant); padding: 20px; border-radius: 12px; overflow: auto; max-height: 60vh;">
-                    <canvas id="wmCanvas" style="max-width: 100%; max-height: 100%; border: 1px solid var(--md-outline-variant); border-radius: 8px; background: white;"></canvas>
+                <div class="canvas-container checker" id="wmCanvasContainer" style="display: none;">
+                    <canvas id="wmCanvas"></canvas>
                 </div>
 
-                <div class="settings-group" id="wmSettings" style="display: none;">
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">text_fields</span> Watermark Text
-                        </label>
-                        <input type="text" id="wmText" value="iZeroPDF" class="text-input">
+                <div class="settings-group" id="wmSettings">
+                    <div class="field">
+                        <label for="wmText">Text</label>
+                        <input id="wmText" type="text" value="iZeroPDF">
                     </div>
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">format_size</span> Font Size
-                        </label>
-                        <div class="quality-slider">
-                            <input type="range" id="wmSize" min="20" max="200" value="60" class="slider">
-                            <span id="wmSizeValue" class="quality-value">60px</span>
-                        </div>
+                    <div class="field">
+                        <div class="field-top"><label for="wmSize">Text size</label><span id="wmSizeValue">60px</span></div>
+                        <input type="range" id="wmSize" min="20" max="200" value="60">
                     </div>
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">opacity</span> Opacity
-                        </label>
-                        <div class="quality-slider">
-                            <input type="range" id="wmOpacity" min="0.1" max="1" step="0.1" value="0.5" class="slider">
-                            <span id="wmOpacityValue" class="quality-value">0.5</span>
-                        </div>
+                    <div class="field">
+                        <div class="field-top"><label for="wmOpacity">Opacity</label><span id="wmOpacityValue">0.5</span></div>
+                        <input type="range" id="wmOpacity" min="0.1" max="1" step="0.1" value="0.5">
                     </div>
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            <span class="material-symbols-outlined">palette</span> Color
-                        </label>
-                        <input type="color" id="wmColor" value="#ffffff" class="color-input">
+                    <div class="field">
+                        <label for="wmColor">Color</label>
+                        <input id="wmColor" type="color" value="#ffffff">
                     </div>
                 </div>
 
-                <div class="result-actions" id="wmActions" style="display: none; margin-top: 20px; justify-content: center; gap: 12px; flex-wrap: wrap;">
-                    <button class="btn btn-success btn-lg" id="downloadWmBtn">
-                        <span class="material-symbols-outlined">download</span> Download Watermarked Image
-                    </button>
+                <div class="result-actions" id="wmActions">
+                    <button type="button" class="btn btn-primary main-action" id="downloadWmBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span> Download image</button>
                 </div>
             </div>
         `;
@@ -147,19 +125,15 @@ const WatermarkToolController = (function() {
                 
                 // Show UI elements
                 document.getElementById('wmCanvasContainer').style.display = 'block';
-                document.getElementById('wmSettings').style.display = 'block';
-                document.getElementById('wmActions').style.display = 'flex';
+                document.getElementById('downloadWmBtn').disabled = false;
                 
                 // Show file info
                 const infoDiv = document.getElementById('wmInfo');
                 const details = document.getElementById('wmFileDetails');
                 if (infoDiv && details) {
                     infoDiv.style.display = 'block';
-                    details.textContent = '🖼️ ' + file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
+                    details.textContent = file.name + ' (' + FileHelpers.formatFileSize(file.size) + ')';
                 }
-                
-                // Hide upload area
-                document.getElementById('wmUploadArea').style.display = 'none';
                 
                 draw();
                 showToast('success', 'Image loaded successfully');

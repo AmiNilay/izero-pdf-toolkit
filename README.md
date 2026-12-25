@@ -3,11 +3,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-black.svg?style=flat-square)](http://makeapullrequest.com)
 [![Vanilla JS](https://img.shields.io/badge/Stack-Vanilla%20JS%20%2B%20HTML5-black.svg?style=flat-square)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-[![Design](https://img.shields.io/badge/Design-Swiss%20Minimalist-c90000.svg?style=flat-square)](#-swiss-minimalist-design-system)
+[![Design](https://img.shields.io/badge/Design-Luminous-0b55f5.svg?style=flat-square)](docs/design-system.md)
 [![PWA Ready](https://img.shields.io/badge/PWA-100%25%20Offline-black.svg?style=flat-square)](https://web.dev/progressive-web-apps/)
 [![GitHub stars](https://img.shields.io/github/stars/AmiNilay/izero-pdf-toolkit.svg?style=social)](https://github.com/AmiNilay/izero-pdf-toolkit)
 
-**iZeroPDF** is an offline, client-side PDF and image manipulation toolkit designed with the **Swiss Minimalist** design system.
+**iZeroPDF** is an offline, client-side PDF and image manipulation toolkit with the **Luminous** design.
 
 All processing executes entirely inside your browser's local sandbox memory. **Zero data leaves your device. Zero remote server uploads. 100% private.**
 
@@ -16,15 +16,14 @@ All processing executes entirely inside your browser's local sandbox memory. **Z
 
 ---
 
-## 🏛️ Swiss Minimalist Design System
+## Luminous Design
 
-iZeroPDF incorporates an editorial Swiss typography grid:
+- **One frame for every tool**: files on the left, options on the right, in light and dark.
+- **Drop first**: drop files on the home page and it shows the tools that can open them, or drop them anywhere on a tool page.
+- **A colour for each kind of tool**: organize, convert, shrink and print, protect, images.
+- **Made for phones too**: large touch targets, no sideways scrolling, reduced motion respected.
 
-- **Continuous 12-Column Grid**: Dynamic layout featuring a 9-column opening statement and persistent 3-column index rails (`01 / FEATURED`, `02 / PDF`, `03 / IMAGE`).
-- **Unified Grotesque Typography**: Built around `Host Grotesk` (`"SwissMinimalistHost"`) with heavy display headings, tight tracking (`-0.04em`), and tracked uppercase indexes (`0.12em`).
-- **Exposed Structural Rules**: Visible 2px dividing rules (`--dp-border-rule: 2px`) and zero corner radii (`--dp-radius-control: 0`) connecting every matrix cell.
-- **Immediate Tactile Feedback**: Zero animation lag (`--dp-motion-feedback: 0s`) with direct high-contrast monochrome inversion states and precision red signals (`#c90000`).
-- **Dark Mode Parity**: Seamless token switching between high-contrast daylight mode and deep black canvas (`#0a0a0a`).
+More in [docs/design-system.md](docs/design-system.md).
 
 ---
 
@@ -114,8 +113,8 @@ Open `http://localhost:8000` in any modern web browser.
 
 ## 📚 Technical Stack
 
-- **Markup & Styling**: HTML5, Vanilla CSS3 (Swiss Minimalist Custom Design System), CSS Grid / Flexbox.
-- **Typography & Icons**: [Host Grotesk](https://fonts.google.com/specimen/Host+Grotesk), [Material Symbols](https://fonts.google.com/icons).
+- **Markup & Styling**: HTML5, Vanilla CSS3 (own design system, no framework), CSS Grid / Flexbox.
+- **Typography & Icons**: [Mona Sans](https://github.com/github/mona-sans) (renamed "iZero Sans", see `assets/fonts`), [Material Symbols](https://fonts.google.com/icons).
 - **PDF Manipulation**: [PDF.js](https://mozilla.github.io/pdf.js/) (v3.11.174), [jsPDF](https://github.com/parallax/jsPDF) (v2.5.1), [pdf-lib-with-encrypt](https://github.com/cantoo-scribe/pdf-lib) (v1.2.1).
 - **Archiving & Streams**: [JSZip](https://stuk.github.io/jszip/) (v3.10.1), [FileSaver.js](https://github.com/eligrey/FileSaver.js/) (v2.0.5).
 - **PWA & Offline Execution**: Service Worker cache layer (`sw.js`), Web App Manifest (`manifest.json`).
@@ -132,7 +131,7 @@ The tests in [`tests/`](tests/) run on GitHub Actions for every push and pull re
 
 - [2026 Features Roadmap & Plan](docs/features-plan-2026.md)
 - [API & Architecture Guide](docs/api.md)
-- [Swiss Minimalist Design System](docs/swiss-minimalist-design.md)
+- [Design System](docs/design-system.md)
 - [Audit & Fixes Log](docs/audit-and-fixes.md)
 - [Changelog](docs/changelog.md)
 - [Security Policy](SECURITY.md)

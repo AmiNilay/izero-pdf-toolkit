@@ -21,70 +21,51 @@ const PdfToJpgController = (function() {
 
         container.innerHTML = `
             <div class="tool-page">
-                <div class="tool-header">
-                    <h2>🖼️ PDF → JPG</h2>
-                    <p>Convert PDF pages to high-quality JPG images</p>
-                </div>
-
                 <div class="upload-area" id="pdfJpgUploadArea">
-                    <input type="file" style="display: none;" id="pdfJpgFileInput" accept=".pdf,application/pdf">
-                    <div class="upload-icon material-symbols-outlined">photo</div>
-                    <div class="upload-text">Drop your PDF here or click to browse</div>
-                    <div class="upload-hint">Supports up to 100MB</div>
+                    <input type="file" id="pdfJpgFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Every page becomes its own JPG image.</p>
                 </div>
 
                 <div id="pdfJpgInfo" class="file-info" style="display: none;">
                     <span id="pdfJpgFileDetails"></span>
                 </div>
 
+                <div id="jpgPreview" class="preview-area" style="display: none;"></div>
+
                 <div class="settings-group">
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            Resolution (DPI)
-                        </label>
-                        <select id="jpgDpi" class="setting-select">
-                            <option value="72">72 DPI (Web)</option>
-                            <option value="150" selected>150 DPI (Print)</option>
-                            <option value="300">300 DPI (High Quality)</option>
+                    <div class="field">
+                        <label for="jpgDpi">Resolution</label>
+                        <select id="jpgDpi">
+                            <option value="72">72 DPI (For screens and the web)</option>
+                            <option value="150" selected>150 DPI (Good for most uses)</option>
+                            <option value="300">300 DPI (Sharpest, with larger files)</option>
                         </select>
                     </div>
-
-                    <div class="settings-row">
-                        <label class="setting-label">
-                            Quality
-                        </label>
-                        <div class="quality-slider">
-                            <input type="range" id="jpgQuality" min="10" max="100" value="85" class="slider">
-                            <span id="jpgQualityValue" class="quality-value">85%</span>
-                        </div>
+                    <div class="field">
+                        <div class="field-top"><label for="jpgQuality">Quality</label><span id="jpgQualityValue">85%</span></div>
+                        <input type="range" id="jpgQuality" min="10" max="100" value="85">
                     </div>
                 </div>
 
-                <button class="btn btn-primary btn-lg" id="convertToJpgBtn" disabled>
-                    <span class="material-symbols-outlined">photo_camera</span> Convert to JPG
-                </button>
+                <button type="button" class="btn btn-primary" id="convertToJpgBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span> Convert to JPG</button>
 
-                <div class="progress-container">
+                <div class="progress-container" role="status">
                     <div class="progress-bar"></div>
                     <div class="progress-text"></div>
                 </div>
 
                 <div id="jpgResult" class="result-section" style="display: none;">
-                    <div class="result-card success">
-                        <span class="material-symbols-outlined">check_circle</span>
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong>Conversion Complete!</strong>
+                            <strong>Your images are ready</strong>
                             <p id="jpgInfo"></p>
                         </div>
                     </div>
                     <div class="result-actions">
-                        <button class="btn btn-success" id="downloadJpgZip">
-                            <span class="material-symbols-outlined">folder_zip</span> Download Selected as ZIP
-                        </button>
+                        <button type="button" class="btn btn-success" id="downloadJpgZip"><span class="material-symbols-outlined" aria-hidden="true">folder_zip</span> Download selected as ZIP</button>
                     </div>
                 </div>
-
-                <div id="jpgPreview" class="preview-area" style="display: none;"></div>
             </div>
         `;
 
@@ -189,7 +170,7 @@ const PdfToJpgController = (function() {
             var details = document.getElementById('pdfJpgFileDetails');
             if (infoDiv && details) {
                 infoDiv.style.display = 'block';
-                details.textContent = '📄 ' + file.name + ' (' + info.totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
+                details.textContent = file.name + ' (' + info.totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
             }
 
             updateConvertButton();

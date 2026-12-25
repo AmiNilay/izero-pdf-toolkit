@@ -16,85 +16,51 @@ function renderPdfToDocxTool() {
     let docxBlob = null;
 
     container.innerHTML = `
-        <div class="tool-workspace">
-            <div class="tool-header">
-                <button class="btn btn-secondary btn-sm" id="backToHomeBtn">
-                    <span class="material-symbols-outlined">arrow_back</span> Back
-                </button>
-                <div class="tool-title-group">
-                    <span class="tool-index">06 / CONVERT</span>
-                    <h2>PDF to Editable Word (.docx)</h2>
-                    <p>Reconstruct PDF documents into native, editable Microsoft Word files 100% in your browser without cloud uploads.</p>
-                </div>
-            </div>
-
-            <div class="tool-main-grid" style="display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 960px; margin: 0 auto;">
-                <!-- Upload Dropzone -->
-                <div class="upload-dropzone" id="docxDropzone" style="border: 2px dashed var(--dp-color-ink); padding: 48px 24px; text-align: center; cursor: pointer; background: var(--dp-color-surface);">
-                    <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 12px; display: block;">article</span>
-                    <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Select PDF to Convert to Word</h3>
-                    <p style="font-size: 14px; opacity: 0.7; margin-bottom: 16px;">Zero server conversion. Native OpenXML reconstruction inside browser memory.</p>
-                    <div class="upload-text" style="font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 8px;">Drop your PDF here or click to browse</div>
-                    <input type="file" id="docxFileInput" accept=".pdf,application/pdf" style="display: none;">
+            <div class="tool-page">
+                <div class="upload-area" id="docxDropzone">
+                    <input type="file" id="docxFileInput" accept=".pdf,application/pdf" aria-hidden="true" tabindex="-1">
+                    <p class="upload-hint">Best for PDFs with real text. A scan has no text to convert.</p>
                 </div>
 
-                <!-- Processing Panel -->
-                <div id="docxPanel" style="display: none; border: 2px solid var(--dp-color-ink); padding: 24px; background: var(--dp-color-ground);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--dp-color-ink); padding-bottom: 16px; margin-bottom: 20px;">
+                <div id="docxFileInfo" class="file-info" style="display: none;">
+                    <div class="file-text"><strong id="pdfFileName"></strong><span id="pdfFileMeta"></span></div>
+                    <button type="button" class="remove-file-btn" id="changeFileBtn" aria-label="Remove this file" title="Remove this file"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+                </div>
+
+                <div class="settings-group" id="docxPanel">
+                    <ul class="ticks">
+                        <li><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Text you can edit, page by page</span></li>
+                        <li><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Bold titles and headings are detected</span></li>
+                        <li><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Opens in Word, Google Docs, Pages and LibreOffice</span></li>
+                    </ul>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="startDocxBtn" disabled><span class="material-symbols-outlined" aria-hidden="true">description</span> Convert to Word</button>
+
+                <div class="progress-container" id="docxProgressContainer" role="status">
+                    <div class="progress-bar" id="docxProgressBar"></div>
+                    <div class="progress-text"><span id="docxProgressStatus">Reading text...</span> <span id="docxProgressPercent">0%</span></div>
+                </div>
+
+                <div id="docxResultPanel" class="result-section" style="display: none;">
+                    <div class="result-card success" role="status">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                         <div>
-                            <strong id="pdfFileName" style="font-size: 16px; display: block;">document.pdf</strong>
-                            <span id="pdfFileMeta" style="font-size: 13px; opacity: 0.7;">Ready for conversion</span>
-                        </div>
-                        <button class="btn btn-secondary btn-sm" id="changeFileBtn">Change File</button>
-                    </div>
-
-                    <div style="background: var(--dp-color-surface); padding: 16px; border: 1px solid var(--dp-color-ink); margin-bottom: 24px;">
-                        <h4 style="font-size: 13px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Conversion Features</h4>
-                        <ul style="font-size: 13px; opacity: 0.85; margin: 0; padding-left: 20px; line-height: 1.6;">
-                            <li>Preserves multi-page flow and paragraph line heights.</li>
-                            <li>Detects bold titles and headings automatically.</li>
-                            <li>Compatible with Microsoft Word 2013+, Google Docs, Apple Pages, and LibreOffice.</li>
-                        </ul>
-                    </div>
-
-                    <!-- Progress Rail -->
-                    <div id="docxProgressContainer" style="display: none; margin-bottom: 20px;">
-                        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
-                            <span id="docxProgressStatus">Extracting text...</span>
-                            <span id="docxProgressPercent">0%</span>
-                        </div>
-                        <div style="height: 8px; width: 100%; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink);">
-                            <div id="docxProgressBar" style="height: 100%; width: 0%; background: var(--dp-color-ink); transition: width 0.15s ease;"></div>
+                            <strong>Your Word file is ready</strong>
+                            <p>Check the layout before you send it on. Complex pages can look different.</p>
                         </div>
                     </div>
-
-                    <div style="display: flex; justify-content: flex-end; gap: 12px;">
-                        <button class="btn btn-primary" id="startDocxBtn" style="min-width: 220px;">
-                            <span class="material-symbols-outlined">description</span> Convert to Word (.docx)
-                        </button>
-                    </div>
-
-                    <!-- Result Panel -->
-                    <div id="docxResultPanel" style="display: none; margin-top: 24px; padding: 16px; background: var(--dp-color-surface); border: 1px solid var(--dp-color-ink); display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <span style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: #15803d; display: block;">✔ Conversion Complete</span>
-                            <span style="font-size: 13px; opacity: 0.85;">Your editable .docx file is ready for download.</span>
-                        </div>
-                        <button class="btn btn-primary" id="downloadDocxBtn">
-                            <span class="material-symbols-outlined">download</span> Download Word File
-                        </button>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-success" id="downloadDocxBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download Word file</button>
                     </div>
                 </div>
             </div>
-        </div>
-    `;
+        `;
 
     // Elements
-    const backBtn = document.getElementById('backToHomeBtn');
     const dropzone = document.getElementById('docxDropzone');
     const fileInput = document.getElementById('docxFileInput');
-    const browseBtn = document.getElementById('browseBtn');
-    const panel = document.getElementById('docxPanel');
+    const fileInfo = document.getElementById('docxFileInfo');
     const changeFileBtn = document.getElementById('changeFileBtn');
     const startBtn = document.getElementById('startDocxBtn');
     const progressContainer = document.getElementById('docxProgressContainer');
@@ -104,25 +70,20 @@ function renderPdfToDocxTool() {
     const resultPanel = document.getElementById('docxResultPanel');
     const downloadBtn = document.getElementById('downloadDocxBtn');
 
-    backBtn.addEventListener('click', () => {
-        if (typeof Router !== 'undefined') Router.navigate('home');
-    });
-
-    if (browseBtn) browseBtn.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('click', () => fileInput.click());
 
     dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropzone.style.background = '#e5e5e5';
+        dropzone.classList.add('dragover');
     });
 
     dropzone.addEventListener('dragleave', () => {
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
     });
 
     dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzone.style.background = 'var(--dp-color-surface)';
+        dropzone.classList.remove('dragover');
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             handleFileSelect(e.dataTransfer.files[0]);
         }
@@ -138,8 +99,8 @@ function renderPdfToDocxTool() {
         currentFile = null;
         docxBlob = null;
         fileInput.value = '';
-        panel.style.display = 'none';
-        dropzone.style.display = 'block';
+        fileInfo.style.display = 'none';
+        startBtn.disabled = true;
         resultPanel.style.display = 'none';
     });
 
@@ -151,7 +112,7 @@ function renderPdfToDocxTool() {
 
     function handleFileSelect(file) {
         if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-            alert('Please select a valid PDF document.');
+            showToast('error', 'Please choose a PDF file');
             return;
         }
 
@@ -159,8 +120,9 @@ function renderPdfToDocxTool() {
         document.getElementById('pdfFileName').textContent = file.name;
         document.getElementById('pdfFileMeta').textContent = formatBytes(file.size);
 
-        dropzone.style.display = 'none';
-        panel.style.display = 'block';
+        docxBlob = null;
+        fileInfo.style.display = 'flex';
+        startBtn.disabled = false;
         resultPanel.style.display = 'none';
     }
 
@@ -181,13 +143,13 @@ function renderPdfToDocxTool() {
                 }
             });
 
-            resultPanel.style.display = 'flex';
+            resultPanel.style.display = 'block';
             if (typeof window.incrementFileCount === 'function') {
                 window.incrementFileCount();
             }
         } catch (err) {
             console.error('Docx conversion error:', err);
-            alert('Error converting to Word: ' + err.message);
+            showToast('error', 'Error converting to Word: ' + err.message);
         } finally {
             startBtn.disabled = false;
             progressContainer.style.display = 'none';

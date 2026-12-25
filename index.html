@@ -35,7 +35,7 @@
     
     <!-- PWA Meta Tags -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#7c3aed">
+    <meta name="theme-color" content="#F6F9FF">
     
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
@@ -56,16 +56,23 @@
     }
     </script>
     
+    <!-- Set the theme before anything is drawn, so the page never flashes the wrong one -->
+    <script>
+        (function() {
+            var theme = null;
+            try { theme = localStorage.getItem('izero-pdf-theme'); } catch (e) {}
+            if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+
     <!-- Styles -->
-    <link rel="stylesheet" href="css/main.css">
-    <link rel="stylesheet" href="css/theme-light.css" id="themeStyles">
-    
-    <!-- Icon Libraries & Typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
-    
+    <link rel="preload" href="assets/fonts/izero-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/tokens.css?v=2.6.0">
+    <link rel="stylesheet" href="css/base.css?v=2.6.0">
+    <link rel="stylesheet" href="css/home.css?v=2.6.0">
+    <link rel="stylesheet" href="css/tools.css?v=2.6.0">
+
     <!-- Libraries -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -77,454 +84,305 @@
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
-    <!-- ============================================
-         CACHE CONSENT DIALOG
-    ============================================ -->
-    <div id="cacheConsentDialog" class="cache-consent-overlay">
-        <div class="cache-consent-modal">
-            <div class="cache-consent-header">
-                <span class="cache-consent-icon material-symbols-outlined">storage</span>
-                <h2>Enable Offline Cache?</h2>
-            </div>
-            
-            <div class="cache-consent-body">
-                <p>iZeroPDF uses your browser's cache to provide a better experience. Here is what we store:</p>
-                
-                <div class="cache-features">
-                    <div class="cache-feature">
-                        <span class="cache-feature-icon material-symbols-outlined">history</span>
-                        <div>
-                            <strong>Conversion History</strong>
-                            <span>Keep track of all files you have converted</span>
-                        </div>
-                    </div>
-                    <div class="cache-feature">
-                        <span class="cache-feature-icon material-symbols-outlined">bolt</span>
-                        <div>
-                            <strong>Faster Loading</strong>
-                            <span>Tool assets load instantly on repeat visits</span>
-                        </div>
-                    </div>
-                    <div class="cache-feature">
-                        <span class="cache-feature-icon material-symbols-outlined">trending_up</span>
-                        <div>
-                            <strong>Usage Statistics</strong>
-                            <span>Track your total conversions and visits</span>
-                        </div>
-                    </div>
-                    <div class="cache-feature">
-                        <span class="cache-feature-icon material-symbols-outlined">lock</span>
-                        <div>
-                            <strong>100% Private</strong>
-                            <span>All data stays on your device. Nothing is uploaded.</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="cache-privacy-note">
-                    <span class="material-symbols-outlined">shield</span>
-                    <div>
-                        <strong>Privacy First:</strong>
-                        We never upload or store your files on any server. 
-                        All data is stored locally in your browser's cache.
-                    </div>
-                </div>
-            </div>
-            
-            <div class="cache-consent-footer">
-                <button class="btn btn-secondary" id="declineCacheBtn">
-                    <span class="material-symbols-outlined">close</span> Decline
-                </button>
-                <button class="btn btn-primary" id="acceptCacheBtn">
-                    <span class="material-symbols-outlined">check</span> Accept & Continue
-                </button>
-            </div>
-        </div>
-    </div>
+    <a class="skip" href="#appContainer">Skip to the tools</a>
 
-    <!-- ============================================
-         PREMIUM NAVIGATION
-    ============================================ -->
-    <nav class="navbar" id="navbar">
-        <div class="nav-container">
-            <a href="#" data-tool="home" class="nav-brand">
-                <img src="assets/icons/logo-light.png" alt="iZeroPDF Logo" class="logo logo-light">
-                <img src="assets/icons/logo-dark.png" alt="iZeroPDF Logo" class="logo logo-dark">
-                <span class="brand-text">iZeroPDF</span>
-            </a>
-            
-            <div class="nav-controls">
-                <button class="theme-btn" id="themeToggle" aria-label="Toggle theme">
-                    <span class="material-symbols-outlined">dark_mode</span>
-                </button>
-            </div>
-        </div>
-    </nav>
+    <!-- Icon sprite. Colours come from the category classes in css/tokens.css -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <linearGradient id="gorg" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#4E93FF"/><stop offset="1" stop-color="#0A4FF0"/></linearGradient>
+            <linearGradient id="gcon" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#1CC9B6"/><stop offset="1" stop-color="#00807F"/></linearGradient>
+            <linearGradient id="gshr" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFB03A"/><stop offset="1" stop-color="#F06A00"/></linearGradient>
+            <linearGradient id="gpro" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FF5C88"/><stop offset="1" stop-color="#DB0E4B"/></linearGradient>
+            <linearGradient id="gimg" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#957BFF"/><stop offset="1" stop-color="#5A38EA"/></linearGradient>
+            <linearGradient id="paper" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#E6EAFB"/></linearGradient>
+        </defs>
+        <symbol id="i-merge" viewBox="0 0 48 48"><path class="i-b" d="M9.5 5h9.5l8 8v15.5a4.5 4.5 0 0 1-4.5 4.5h-13a4.5 4.5 0 0 1-4.5-4.5v-19a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-f" d="M24.5 14h10.5l8 8v16.5a4.5 4.5 0 0 1-4.5 4.5h-14a4.5 4.5 0 0 1-4.5-4.5v-20a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-sw" d="M31.5 24.500v11M26 30h11"/></symbol>
+        <symbol id="i-split" viewBox="0 0 48 48"><path class="i-b" d="M9.5 6H20v36H9.500A4.5 4.5 0 0 1 5 37.500v-27A4.5 4.5 0 0 1 9.5 6z"/><path class="i-f" d="M28 6h7l8 8v23.500a4.5 4.5 0 0 1-4.5 4.500H28z"/><path class="i-sf" d="M24 5v4M24 15v4M24 25v4M24 35v4"/><path class="i-sw" d="M33 21l4 4-4 4"/></symbol>
+        <symbol id="i-extract-pages" viewBox="0 0 48 48"><path class="i-b" d="M9.5 13h11.5l8 8v17.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-21a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-f" d="M25.5 5h9.5l8 8v15.5a4.5 4.5 0 0 1-4.5 4.5h-13a4.5 4.5 0 0 1-4.5-4.5v-19a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-sw" d="M27.5 21.5h9.5M33.5 17.5l4 4-4 4"/></symbol>
+        <symbol id="i-organize-pdf" viewBox="0 0 48 48"><rect class="i-b" x="5" y="7" width="15" height="18" rx="4"/><rect class="i-b" x="5" y="29" width="15" height="12" rx="4"/><rect class="i-b" x="26" y="31" width="17" height="10" rx="4"/><g transform="rotate(9 33 17)"><rect class="i-f" x="23" y="5" width="19" height="23" rx="4.5"/><path class="i-sw" d="M28 12h9M28 17h9M28 22h5"/></g></symbol>
+        <symbol id="i-rotate" viewBox="0 0 48 48"><path class="i-sb" d="M39.5 15A18 18 0 1 0 42 24"/><path class="i-sb" d="M41.5 6.500v9h-9"/><rect class="i-f" x="15.5" y="13.5" width="17" height="21" rx="4"/><path class="i-sw" d="M20 20.500h8M20 25h8"/></symbol>
+        <symbol id="i-remove-pages" viewBox="0 0 48 48"><path class="i-b" d="M10.5 5h11.5l8 8v17.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-21a4.5 4.5 0 0 1 4.5-4.5z"/><circle class="i-f" cx="32" cy="32" r="12"/><path class="i-sw" d="M26.5 32h11"/></symbol>
+        <symbol id="i-pdf-to-jpg" viewBox="0 0 48 48"><path class="i-b" d="M9.5 5h11.5l8 8v18.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-22a4.5 4.5 0 0 1 4.5-4.5z"/><rect class="i-f" x="17" y="19" width="26" height="24" rx="6"/><path class="i-w" d="M20 38.500l6.5-8 4.5 5 3-3.5 5.5 6.500z"/><circle class="i-w" cx="35.5" cy="26" r="2.5"/></symbol>
+        <symbol id="i-image-to-pdf" viewBox="0 0 48 48"><rect class="i-b" x="5" y="6" width="28" height="24" rx="6"/><circle class="i-f" cx="13" cy="14" r="2.8"/><path class="i-f" d="M7 27l7-7.5 5 5V30h-9z"/><path class="i-f" d="M25.5 15h9.5l8 8v15.5a4.5 4.5 0 0 1-4.5 4.5h-13a4.5 4.5 0 0 1-4.5-4.5v-19a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-sw" d="M27 28h10M27 33h10M27 38h5"/></symbol>
+        <symbol id="i-pdf-to-docx" viewBox="0 0 48 48"><path class="i-b" d="M18.5 5h15.5l8 8v20.5a4.5 4.5 0 0 1-4.5 4.5h-19a4.5 4.5 0 0 1-4.5-4.5v-24a4.5 4.5 0 0 1 4.5-4.5z"/><rect class="i-f" x="5" y="16" width="28" height="26" rx="7"/><path class="i-sw" d="M11.5 24l3.2 11L19 26l4.3 9 3.2-11"/></symbol>
+        <symbol id="i-ocr-pdf" viewBox="0 0 48 48"><path class="i-sb" d="M6 15v-4.500A4.5 4.5 0 0 1 10.5 6H15M33 6h4.500a4.5 4.5 0 0 1 4.5 4.500V15M42 33v4.500a4.5 4.5 0 0 1-4.5 4.500H33M15 42h-4.500A4.5 4.5 0 0 1 6 37.500V33"/><rect class="i-f" x="12" y="12" width="24" height="24" rx="6"/><path class="i-sw" d="M18.5 19h11M24 19v11"/></symbol>
+        <symbol id="i-extract" viewBox="0 0 48 48"><path class="i-b" d="M9.5 11h13.5l8 8v18.5a4.5 4.5 0 0 1-4.5 4.5h-17a4.5 4.5 0 0 1-4.5-4.5v-22a4.5 4.5 0 0 1 4.5-4.5z"/><rect class="i-f" x="19" y="6" width="24" height="22" rx="6"/><path class="i-w" d="M22 24l6-7 4 4.5 2.5-3 5.5 5.500z"/><path class="i-sf" d="M14 35h10M14 29.500h3"/></symbol>
+        <symbol id="i-compress" viewBox="0 0 48 48"><rect class="i-b" x="6" y="5" width="36" height="8" rx="4"/><rect class="i-b" x="6" y="35" width="36" height="8" rx="4"/><path class="i-sf" d="M24 16v5.500M20.5 19l3.5 3.5 3.5-3.500M24 32v-5.500M20.5 29l3.5-3.5 3.5 3.5"/><path class="i-sf" d="M9 24h7M32 24h7"/></symbol>
+        <symbol id="i-grayscale-pdf" viewBox="0 0 48 48"><path class="i-b" d="M12.5 5h17.5l10 10v23.5a4.5 4.5 0 0 1-4.5 4.5h-23a4.5 4.5 0 0 1-4.5-4.5v-29a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-f" d="M24 5v38H12.500A4.5 4.5 0 0 1 8 38.500v-29A4.5 4.5 0 0 1 12.5 5z"/><path class="i-sw" d="M14 22h5M14 28h5M14 34h5"/><path class="i-sf" d="M29 22h5M29 28h5M29 34h5"/></symbol>
+        <symbol id="i-nup-pdf" viewBox="0 0 48 48"><rect class="i-b" x="5" y="5" width="38" height="38" rx="9"/><rect class="i-f" x="10.5" y="10.5" width="12" height="12" rx="3.5"/><rect class="i-w" x="25.5" y="10.5" width="12" height="12" rx="3.5"/><rect class="i-w" x="10.5" y="25.5" width="12" height="12" rx="3.5"/><rect class="i-f" x="25.5" y="25.5" width="12" height="12" rx="3.5"/></symbol>
+        <symbol id="i-flatten-pdf" viewBox="0 0 48 48"><path class="i-b" d="M22.2 5.800a4 4 0 0 1 3.6 0l15 7.700a2.6 2.6 0 0 1 0 4.600l-15 7.700a4 4 0 0 1-3.6 0l-15-7.700a2.6 2.6 0 0 1 0-4.600z"/><path class="i-f" d="M22.2 21.800a4 4 0 0 1 3.6 0l15 7.700a2.6 2.6 0 0 1 0 4.600l-15 7.700a4 4 0 0 1-3.6 0l-15-7.700a2.6 2.6 0 0 1 0-4.600z"/><path class="i-sw" d="M18.5 31.800l4 3 7.5-5.5"/></symbol>
+        <symbol id="i-batch-folder" viewBox="0 0 48 48"><path class="i-b" d="M10 6h9l4 4.500h14.500A4.5 4.5 0 0 1 42 15v15H6V10.500A4.5 4.5 0 0 1 10 6z"/><path class="i-f" d="M8.5 18h31a3.5 3.5 0 0 1 3.5 3.900l-1.6 16A4.5 4.5 0 0 1 36.9 42H11.100a4.5 4.5 0 0 1-4.5-4.100L5 21.900A3.5 3.5 0 0 1 8.5 18z"/><path class="i-sw" d="M18 30l4.5 4.500L31 26"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 48 48"><path class="i-sb" d="M15 23v-7.500a9 9 0 0 1 18 0V23"/><rect class="i-f" x="8" y="20" width="32" height="23" rx="7.5"/><circle class="i-w" cx="24" cy="29.5" r="3.2"/><path class="i-sw" d="M24 31v4.5"/></symbol>
+        <symbol id="i-sign-pdf" viewBox="0 0 48 48"><path class="i-sb" d="M5 40c5-9 8-9 8-4s3 5 6 1 4-2 5 0 4 3 7 3h12"/><path class="i-f" d="M33.5 5.800a4.8 4.8 0 0 1 6.8 0l1.9 1.900a4.8 4.8 0 0 1 0 6.800L25 31.700l-9.5 2.600a1.4 1.4 0 0 1-1.7-1.700l2.6-9.500z"/><path class="i-sw" d="M30.5 11.500l6 6"/></symbol>
+        <symbol id="i-redact-pdf" viewBox="0 0 48 48"><path class="i-b" d="M11.5 5h19.5l10 10v23.5a4.5 4.5 0 0 1-4.5 4.5h-25a4.5 4.5 0 0 1-4.5-4.5v-29a4.5 4.5 0 0 1 4.5-4.5z"/><rect class="i-f" x="3" y="17" width="30" height="8" rx="3"/><rect class="i-f" x="16" y="29" width="29" height="8" rx="3"/></symbol>
+        <symbol id="i-metadata-scrubber" viewBox="0 0 48 48"><path class="i-f" d="M6 11a5 5 0 0 1 5-5h11.200a5 5 0 0 1 3.5 1.500l14.8 14.800a5 5 0 0 1 0 7L29.3 40.500a5 5 0 0 1-7 0L7.5 25.700A5 5 0 0 1 6 22.200z"/><circle class="i-w" cx="15" cy="15" r="3.3"/><path class="i-sw" d="M20 28l8-8"/><path class="i-b" d="M39 32l1.9 4.600L45 38.500l-4.1 1.900L39 45l-1.9-4.6-4.1-1.9 4.1-1.900z"/></symbol>
+        <symbol id="i-compare-pdf" viewBox="0 0 48 48"><path class="i-b" d="M8.5 5h11.5l8 8v18.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-22a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-f" d="M24.5 12h11.5l8 8v18.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-22a4.5 4.5 0 0 1 4.5-4.5z"/><path class="i-sw" d="M27.5 27h9M32 22.500v9M27.5 37h9"/></symbol>
+        <symbol id="i-resize" viewBox="0 0 48 48"><rect class="i-b" x="5" y="5" width="38" height="38" rx="9"/><rect class="i-f" x="5" y="21" width="22" height="22" rx="7"/><path class="i-sf" d="M29 19l7-7M29.5 11.500H36.500V18.5"/><path class="i-w" d="M9 38.500l5-6.5 3.5 4 2-2.5 4 5z"/></symbol>
+        <symbol id="i-compress-image" viewBox="0 0 48 48"><rect class="i-f" x="13" y="13" width="22" height="22" rx="6"/><path class="i-w" d="M16.5 31l5-6.5 3.5 4 2-2.5 4 5z"/><path class="i-sb" d="M5 12.500h5.500a2 2 0 0 0 2-2V5M43 12.500h-5.500a2 2 0 0 1-2-2V5M5 35.500h5.500a2 2 0 0 1 2 2V43M43 35.500h-5.500a2 2 0 0 0-2 2V43"/></symbol>
+        <symbol id="i-image-converter" viewBox="0 0 48 48"><rect class="i-b" x="5" y="5" width="23" height="23" rx="7"/><circle class="i-f" cx="31.5" cy="31.5" r="11.5"/><path class="i-sf" d="M33 8.500h2.500a5 5 0 0 1 5 5V16"/><path class="i-sb" d="M15 39.500h-2.500a5 5 0 0 1-5-5V32"/><path class="i-sw" d="M27 31.500l3.2 3.2 6-6"/></symbol>
+        <symbol id="i-crop" viewBox="0 0 48 48"><rect class="i-b" x="14" y="14" width="20" height="20" rx="3"/><path class="i-sf" d="M13 5v25a5 5 0 0 0 5 5h25"/><path class="i-sf" d="M5 13h25a5 5 0 0 1 5 5v25"/></symbol>
+        <symbol id="i-rotate-image" viewBox="0 0 48 48"><path class="i-sb" d="M8 20A17 17 0 0 1 38 14.5"/><path class="i-sb" d="M39.5 6v9.500H30"/><g transform="rotate(-12 24 31)"><rect class="i-f" x="10" y="20" width="28" height="22" rx="6"/><path class="i-w" d="M14 37.500l6-7.5 4.5 5 2.5-3 6 5.500z"/><circle class="i-w" cx="32" cy="26.5" r="2.3"/></g></symbol>
+        <symbol id="i-watermark" viewBox="0 0 48 48"><rect class="i-b" x="4" y="6" width="34" height="30" rx="8"/><path class="i-f" d="M30 17c5.5 6.5 9.5 11.3 9.5 16a9.5 9.5 0 0 1-19 0c0-4.7 4-9.5 9.5-16z"/><path class="i-sw" d="M25.5 33.500a4.7 4.7 0 0 0 4.5 4.5"/><circle class="i-w" cx="12.5" cy="14.5" r="2.8"/></symbol>
+        <symbol id="i-photo-resizer" viewBox="0 0 48 48"><rect class="i-b" x="7" y="5" width="34" height="38" rx="8"/><circle class="i-f" cx="24" cy="18.5" r="6.5"/><path class="i-f" d="M12 38.500c0-7 5-11 12-11s12 4 12 11V43H12z"/></symbol>
+        <symbol id="i-image-editor" viewBox="0 0 48 48"><path class="i-b" d="M23 6c11 0 19 7 19 16 0 6-4.5 9-9.5 9H29c-3 0-3.5 2.5-2 4.5 1.8 2.5.500 6.5-4 6.500C12.5 42 5 34 5 24S12.5 6 23 6z"/><circle class="i-f" cx="14.5" cy="20" r="3.4"/><circle class="i-f" cx="23" cy="14" r="3.4"/><circle class="i-f" cx="32.5" cy="18.5" r="3.4"/><circle class="i-f" cx="14.5" cy="30" r="3.4"/></symbol>
+        <symbol id="i-remove-bg" viewBox="0 0 48 48"><rect class="i-b" x="5" y="5" width="10" height="10" rx="2.5"/><rect class="i-b" x="25" y="5" width="10" height="10" rx="2.5"/><rect class="i-b" x="5" y="25" width="10" height="10" rx="2.5"/><rect class="i-b" x="15" y="15" width="10" height="10" rx="2.5"/><rect class="i-b" x="35" y="15" width="8" height="10" rx="2.5"/><path class="i-f" d="M28 14a8 8 0 0 1 5.2 14c5.8 1.5 9.8 6 9.8 12.5 0 1.5-1 2.5-2.5 2.500h-25c-1.5 0-2.5-1-2.5-2.500C13 34 17 29.5 22.8 28A8 8 0 0 1 28 14z"/></symbol>
+        <symbol id="i-offline" viewBox="0 0 48 48"><path class="i-b" d="M14 38a10 10 0 0 1-1.4-19.900A13 13 0 0 1 37.5 17.2 10.5 10.5 0 0 1 36 38z"/><circle class="i-f" cx="30" cy="31" r="12"/><path class="i-sw" d="M30 25v11M25.5 31.800l4.5 4.5 4.5-4.5"/></symbol>
+        <symbol id="page" viewBox="0 0 150 196"><path d="M18 0h88l44 44v134a18 18 0 0 1-18 18H18a18 18 0 0 1-18-18V18A18 18 0 0 1 18 0z" fill="url(#paper)"/><path d="M106 0l44 44h-30a14 14 0 0 1-14-14z" fill="#CBD5F5"/><path d="M106 30a14 14 0 0 0 14 14h30l-44-44z" fill="#fff" opacity=".45"/><g fill="currentColor" opacity=".2"><rect x="22" y="92" width="106" height="9" rx="4.5"/><rect x="22" y="113" width="92" height="9" rx="4.5"/><rect x="22" y="134" width="106" height="9" rx="4.5"/><rect x="22" y="155" width="58" height="9" rx="4.5"/></g></symbol>
+        <symbol id="photo" viewBox="0 0 150 116"><rect width="150" height="116" rx="18" fill="#fff"/><rect x="8" y="8" width="134" height="100" rx="12" fill="#BDEFF3"/><circle cx="108" cy="38" r="12" fill="#FFC95C"/><path d="M8 90l38-42 28 30 16-16 52 40a12 12 0 0 1-6 6H20A12 12 0 0 1 8 96z" fill="#00958F"/><path d="M58 108l32-46 52 40a12 12 0 0 1-6 6z" fill="#0B6E8E"/></symbol>
+    </svg>
 
-    <!-- ============================================
-         MAIN CONTENT
-    ============================================ -->
-    <main id="appContainer" class="container">
-        <section id="page-home" class="page active">
-            <!-- ============================================
-                 HERO SECTION
-            ============================================ -->
+    <!-- The colours behind a tool page. The home page has its own, in the hero -->
+    <div class="band" id="toolBand" aria-hidden="true" hidden></div>
+
+    <header class="top wrap" id="navbar">
+        <a class="brand" href="./" data-tool="home">
+            <img class="logo-light" src="assets/img/logo-light.webp" alt="" width="36" height="32">
+            <img class="logo-dark" src="assets/img/logo-dark.webp" alt="" width="36" height="32">
+            iZeroPDF
+        </a>
+        <nav aria-label="Tool groups">
+            <a href="./#organize" data-group="organize">Organize</a>
+            <a href="./#convert" data-group="convert">Convert</a>
+            <a href="./#shrink" data-group="shrink">Shrink and print</a>
+            <a href="./#protect" data-group="protect">Protect</a>
+            <a href="./#images" data-group="images">Images</a>
+        </nav>
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="Switch between light and dark theme">
+            <svg class="ui moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11z"/></svg>
+            <svg class="ui sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        </button>
+    </header>
+
+    <main id="appContainer" tabindex="-1">
+        <section id="page-home" class="page active" aria-label="All tools">
             <div class="hero">
-                <div class="hero-content">
+                <div class="silk" aria-hidden="true"></div>
+                <div class="stage wrap">
                     <h1>
-                        Your <span class="highlight">PDF</span> &<br>
-                        <span class="highlight">Image</span> Toolkit
+                        <span class="say say-left"><span>Fix your</span> <span>file.</span></span>
+                        <span class="say say-right"><span>Keep it</span> <span>yours.</span></span>
                     </h1>
-                    
-                    <p class="hero-subtitle">
-                        <span>100% private</span>
-                        <span class="separator">•</span>
-                        <span>No uploads</span>
-                        <span class="separator">•</span>
-                        <span>Works offline</span>
-                    </p>
-                </div>
-                
-                <div class="hero-visual">
-                    <div class="hero-shape"></div>
-                    <div class="hero-pdf-icon">
-                        <img src="assets/icons/pdf-icon-light.png" alt="PDF Icon" class="pdf-icon pdf-icon-light">
-                        <img src="assets/icons/pdf-icon-dark.png" alt="PDF Icon" class="pdf-icon pdf-icon-dark">
+                    <p class="lead lead-left">30 free PDF and image tools that work right here in your browser.</p>
+                    <p class="lead lead-right">Nothing is uploaded. Every page and photo stays on your device.</p>
+                    <div class="hero-art" id="heroArt" aria-hidden="true">
+                        <img class="hero-doc" src="assets/img/hero-doc.webp" alt="" width="791" height="937" fetchpriority="high">
+                        <img class="orb orb-pen" src="assets/img/orb-pen.webp" alt="" width="224" height="224">
+                        <img class="orb orb-image" src="assets/img/orb-image.webp" alt="" width="224" height="224">
+                        <img class="orb orb-shield" src="assets/img/orb-shield.webp" alt="" width="224" height="224">
                     </div>
+
+                    <!-- Drop zone: js/ui/home.js offers the tools that open the chosen files -->
+                    <div class="tray" id="homeTray">
+                        <div class="tray-in">
+                            <div class="tray-idle" id="trayIdle">
+                                <div>
+                                    <h2>Drop a file and pick what to do</h2>
+                                    <p>PDF, JPG, PNG or WebP</p>
+                                </div>
+                                <label class="btn btn-primary">
+                                    <svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                                    Choose a file
+                                    <input class="vh" id="homeFileInput" type="file" accept=".pdf,application/pdf,image/*" multiple>
+                                </label>
+                            </div>
+                            <div class="tray-files" id="trayFiles" hidden></div>
+                        </div>
+                    </div>
+                    <p class="vh" id="trayStatus" role="status"></p>
                 </div>
             </div>
 
-            <!-- ============================================
-                 POPULAR TOOLS
-            ============================================ -->
-            <div class="category-section" id="popular-section">
-                <div class="category-header" id="popular-tools">
-                    <span class="category-index">01 / FEATURED</span>
-                    <div class="category-title">
-                        <h2>Popular Tools</h2>
-                    </div>
-                    <p>Most used tools by our community</p>
-                </div>
-                
-                <div class="tools-grid popular-grid">
-                <div class="tool-card popular" data-tool="merge">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">merge</span>
-                        <h3>Merge PDF</h3>
-                        <p>Combine multiple PDF files into one unified document</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="split">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">call_split</span>
-                        <h3>Split PDF</h3>
-                        <p>Split a PDF into multiple files</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="compress">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">compress</span>
-                        <h3>Compress PDF</h3>
-                        <p>Reduce PDF file size without quality loss</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="pdf-to-jpg">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">photo</span>
-                        <h3>PDF to JPG</h3>
-                        <p>Convert PDF pages to high-quality JPG images</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="image-to-pdf">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">image</span>
-                        <h3>Images to PDF</h3>
-                        <p>Convert images to a single PDF</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="rotate">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">rotate_right</span>
-                        <h3>Rotate PDF</h3>
-                        <p>Rotate pages left or right</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="organize-pdf">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">reorder</span>
-                        <h3>Reorder Pages</h3>
-                        <p>Rearrange pages in any order</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="extract-pages">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <!-- FIX: Changed 'extract' to 'file_download' -->
-                        <span class="tool-icon material-symbols-outlined">file_download</span>
-                        <h3>Extract Pages</h3>
-                        <p>Extract selected pages from PDF</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="remove-pages">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">delete</span>
-                        <h3>Remove Pages</h3>
-                        <p>Remove unwanted pages from PDF</p>
-                    </div>
-                </div>
-                <div class="tool-card popular" data-tool="lock">
-                    <div class="tool-card-inner">
-                        <span class="tool-badge">★ Popular</span>
-                        <span class="tool-icon material-symbols-outlined">lock</span>
-                        <h3>Protect PDF</h3>
-                        <p>Add password protection to PDF</p>
-                    </div>
-                </div>
-            </div>
-            </div>
-
-            <!-- ============================================
-                 PDF TOOLS SECTION
-            ============================================ -->
-            <div class="category-section" id="pdf-tools">
-                <div class="category-header">
-                    <span class="category-index">02 / PDF</span>
-                    <div class="category-title">
-                        <span class="category-icon material-symbols-outlined">picture_as_pdf</span>
-                        <h2>PDF Tools</h2>
-                    </div>
-                    <p>Complete toolkit for managing and editing your PDF documents</p>
-                </div>
-                
-                <div class="tools-grid">
-                    <div class="tool-card" data-tool="merge">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">merge</span>
-                            <h3>Merge PDF</h3>
-                            <p>Combine multiple PDF files into one unified document</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="split">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">call_split</span>
-                            <h3>Split PDF</h3>
-                            <p>Split a PDF into multiple files</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="pdf-to-jpg">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">photo</span>
-                            <h3>PDF to JPG</h3>
-                            <p>Convert PDF to JPG images</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="rotate">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">rotate_right</span>
-                            <h3>Rotate PDF</h3>
-                            <p>Rotate pages left or right</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="extract">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">image_search</span>
-                            <h3>Extract Images</h3>
-                            <p>Extract images from PDF</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="compress">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">compress</span>
-                            <h3>Compress PDF</h3>
-                            <p>Reduce PDF file size without quality loss</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="organize-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">reorder</span>
-                            <h3>Organize PDF</h3>
-                            <p>Reorder & manage pages</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="lock">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">lock</span>
-                            <h3>Lock PDF</h3>
-                            <p>Add password protection to PDF</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="remove-pages">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">delete</span>
-                            <h3>Remove Pages</h3>
-                            <p>Remove unwanted pages from PDF</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="sign-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">draw</span>
-                            <h3>Sign PDF</h3>
-                            <p>Draw, type, or upload digital signature</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="metadata-scrubber">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">shield_person</span>
-                            <h3>Scrub Metadata</h3>
-                            <p>Wipe author info, GPS tags & EXIF</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="ocr-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">document_scanner</span>
-                            <h3>Client-Side OCR</h3>
-                            <p>Extract searchable text from scans</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="redact-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">ink_eraser</span>
-                            <h3>Redact PDF</h3>
-                            <p>Permanently blackout sensitive info</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="grayscale-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">print</span>
-                            <h3>Grayscale PDF</h3>
-                            <p>B&W print optimizer to reduce file size & save toner</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="flatten-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">assignment_turned_in</span>
-                            <h3>Flatten Forms</h3>
-                            <p>Freeze AcroForms & notes into immutable static vectors</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="pdf-to-docx">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">article</span>
-                            <h3>PDF to Word (.docx)</h3>
-                            <p>Convert PDF to editable Microsoft Word document</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="nup-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">grid_view</span>
-                            <h3>N-Up Imposition</h3>
-                            <p>Fit 2, 4, 6, or 8 pages on a single sheet</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="compare-pdf">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">difference</span>
-                            <h3>Compare PDF</h3>
-                            <p>Visual contract & drawing diff with highlighted changes</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="batch-folder">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">folder_copy</span>
-                            <h3>Batch Folder</h3>
-                            <p>In-place batch directory processing with File System Access</p>
-                        </div>
-                    </div>
+            <div class="dock">
+                <div class="wrap">
+                    <label class="search">
+                        <svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>
+                        <span class="vh">Find a tool</span>
+                        <input id="toolSearch" type="search" placeholder="Find a tool: merge, sign, resize" autocomplete="off" spellcheck="false" enterkeyhint="go">
+                    </label>
                 </div>
             </div>
 
-            <!-- ============================================
-                 IMAGE TOOLS SECTION
-            ============================================ -->
-            <div class="category-section" id="image-tools">
-                <div class="category-header">
-                    <span class="category-index">03 / IMAGE</span>
-                    <div class="category-title">
-                        <span class="category-icon material-symbols-outlined">image</span>
-                        <h2>Image Tools</h2>
-                    </div>
-                    <p>Powerful utilities to optimize, crop, resize, and convert images</p>
-                </div>
-                
-                <div class="tools-grid">
-                    <div class="tool-card" data-tool="resize">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">aspect_ratio</span>
-                            <h3>Resize Image</h3>
-                            <p>Resize images to custom dimensions</p>
+            <div id="allTools">
+                <section class="group org" id="organize" aria-labelledby="organize-title">
+                    <div class="wrap">
+                        <div class="group-head"><h2 id="organize-title">Organize pages</h2><p>Put pages in the right files, in the right order.</p></div>
+                        <div class="bento b-org">
+                            <a class="tool-card big solid" href="?tool=merge" data-tool="merge">
+                                <div class="art art-merge" aria-hidden="true"><svg class="sheet a" viewBox="0 0 150 196"><use href="#page"/></svg><svg class="sheet b" viewBox="0 0 150 196"><use href="#page"/></svg><svg class="sheet c" viewBox="0 0 150 196"><use href="#page"/></svg></div>
+                                <svg class="ic" aria-hidden="true"><use href="#i-merge"/></svg>
+                                <div class="tx"><h3>Merge PDF</h3><p>Combine several PDFs into one file</p></div>
+                            </a>
+                            <a class="tool-card wide" href="?tool=split" data-tool="split">
+                                <div class="art art-split" aria-hidden="true"><i><svg class="sheet" viewBox="0 0 150 196"><use href="#page"/></svg></i><i><svg class="sheet" viewBox="0 0 150 196"><use href="#page"/></svg></i><b></b></div>
+                                <svg class="ic" aria-hidden="true"><use href="#i-split"/></svg>
+                                <div class="tx"><h3>Split PDF</h3><p>Cut one PDF into several files</p></div>
+                            </a>
+                            <a class="tool-card row" href="?tool=extract-pages" data-tool="extract-pages">
+                                <svg class="ic" aria-hidden="true"><use href="#i-extract-pages"/></svg>
+                                <div class="tx"><h3>Extract Pages</h3><p>Save the pages you pick</p></div>
+                            </a>
+                            <a class="tool-card row" href="?tool=organize-pdf" data-tool="organize-pdf">
+                                <svg class="ic" aria-hidden="true"><use href="#i-organize-pdf"/></svg>
+                                <div class="tx"><h3>Organize PDF</h3><p>Reorder or delete pages</p></div>
+                            </a>
+                            <a class="tool-card row" href="?tool=rotate" data-tool="rotate">
+                                <svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg>
+                                <div class="tx"><h3>Rotate PDF</h3><p>Turn one page or all</p></div>
+                            </a>
+                            <a class="tool-card row" href="?tool=remove-pages" data-tool="remove-pages">
+                                <svg class="ic" aria-hidden="true"><use href="#i-remove-pages"/></svg>
+                                <div class="tx"><h3>Remove Pages</h3><p>Pick what you want gone</p></div>
+                            </a>
                         </div>
                     </div>
-                    <div class="tool-card" data-tool="compress-image">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">compress</span>
-                            <h3>Compress Image</h3>
-                            <p>Reduce image size without losing quality</p>
+                </section>
+
+                <section class="group con" id="convert" aria-labelledby="convert-title">
+                    <div class="wrap">
+                        <div class="group-head"><h2 id="convert-title">Convert and extract</h2><p>Change the format, or pull the content out.</p></div>
+                        <div class="bento b-con">
+                            <a class="tool-card tall tint" href="?tool=pdf-to-jpg" data-tool="pdf-to-jpg">
+                                <div class="art art-jpg" aria-hidden="true"><svg class="sheet a" viewBox="0 0 150 196"><use href="#page"/></svg><svg class="photo" viewBox="0 0 150 116"><use href="#photo"/></svg></div>
+                                <svg class="ic" aria-hidden="true"><use href="#i-pdf-to-jpg"/></svg>
+                                <div class="tx"><h3>PDF to JPG</h3><p>Save each page as an image</p></div>
+                            </a>
+                            <a class="tool-card tall tint" href="?tool=image-to-pdf" data-tool="image-to-pdf">
+                                <div class="art art-imgs" aria-hidden="true"><svg class="p1" viewBox="0 0 120 120"><rect width="120" height="120" rx="18" fill="#fff"/><rect x="8" y="8" width="104" height="104" rx="12" fill="#FFD9A6"/><path d="M8 84c30-30 50 8 104-26v42a12 12 0 0 1-12 12H20A12 12 0 0 1 8 100z" fill="#F2795B"/><circle cx="40" cy="38" r="13" fill="#fff"/></svg><svg class="p2" viewBox="0 0 120 120"><rect width="120" height="120" rx="18" fill="#fff"/><rect x="8" y="8" width="104" height="104" rx="12" fill="#A9D2FF"/><path d="M60 24c24 14 24 54 0 72-24-18-24-58 0-72z" fill="#0A6CE0"/><path d="M60 40v72" stroke="#fff" stroke-width="5"/></svg><svg class="sheet a" viewBox="0 0 150 196"><use href="#page"/></svg></div>
+                                <svg class="ic" aria-hidden="true"><use href="#i-image-to-pdf"/></svg>
+                                <div class="tx"><h3>Images to PDF</h3><p>Put photos or scans in one PDF</p></div>
+                            </a>
+                            <div class="stack">
+                                <a class="tool-card row" href="?tool=pdf-to-docx" data-tool="pdf-to-docx">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-pdf-to-docx"/></svg>
+                                    <div class="tx"><h3>PDF to Word (.docx)</h3><p>Get the text as an editable document</p></div>
+                                </a>
+                                <a class="tool-card row" href="?tool=ocr-pdf" data-tool="ocr-pdf">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-ocr-pdf"/></svg>
+                                    <div class="tx"><h3>Client-Side OCR</h3><p>Read the text in scans and photos</p></div>
+                                </a>
+                                <a class="tool-card row" href="?tool=extract" data-tool="extract">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-extract"/></svg>
+                                    <div class="tx"><h3>Extract Images</h3><p>Save the pictures inside a PDF</p></div>
+                                </a>
+                            </div>
                         </div>
                     </div>
-                    <div class="tool-card" data-tool="image-converter">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">swap_horiz</span>
-                            <h3>Convert Image</h3>
-                            <p>Convert images to JPEG, PNG, WebP, etc.</p>
+                </section>
+
+                <section class="group shr" id="shrink" aria-labelledby="shrink-title">
+                    <div class="wrap">
+                        <div class="group-head"><h2 id="shrink-title">Shrink and print</h2><p>Smaller files and print-ready pages.</p></div>
+                        <div class="bento b-shr">
+                            <a class="tool-card" href="?tool=grayscale-pdf" data-tool="grayscale-pdf">
+                                <svg class="ic" aria-hidden="true"><use href="#i-grayscale-pdf"/></svg>
+                                <div class="tx"><h3>Grayscale PDF</h3><p>Remove color to save toner</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=nup-pdf" data-tool="nup-pdf">
+                                <svg class="ic" aria-hidden="true"><use href="#i-nup-pdf"/></svg>
+                                <div class="tx"><h3>N-Up Imposition</h3><p>Fit 2, 4, 6 or 8 pages on one sheet</p></div>
+                            </a>
+                            <a class="tool-card big solid" href="?tool=compress" data-tool="compress">
+                                <div class="art art-press" aria-hidden="true"><b></b><svg class="sheet" viewBox="0 0 260 150" preserveAspectRatio="none"><path d="M20 0h184l56 40v90a20 20 0 0 1-20 20H20a20 20 0 0 1-20-20V20A20 20 0 0 1 20 0z" fill="url(#paper)"/><path d="M204 0l56 40h-40a16 16 0 0 1-16-16z" fill="#FFD9A8"/><g fill="#B65200" opacity=".22"><rect x="28" y="36" width="130" height="13" rx="6"/><rect x="28" y="66" width="204" height="13" rx="6"/><rect x="28" y="96" width="170" height="13" rx="6"/></g></svg><b></b></div>
+                                <svg class="ic" aria-hidden="true"><use href="#i-compress"/></svg>
+                                <div class="tx"><h3>Compress PDF</h3><p>Make a PDF smaller to send or store</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=flatten-pdf" data-tool="flatten-pdf">
+                                <svg class="ic" aria-hidden="true"><use href="#i-flatten-pdf"/></svg>
+                                <div class="tx"><h3>Flatten Forms</h3><p>Turn form fields and notes into fixed content</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=batch-folder" data-tool="batch-folder">
+                                <svg class="ic" aria-hidden="true"><use href="#i-batch-folder"/></svg>
+                                <div class="tx"><h3>Batch Folder</h3><p>Run one operation on a whole folder</p></div>
+                            </a>
                         </div>
                     </div>
-                    <div class="tool-card" data-tool="crop">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">crop</span>
-                            <h3>Crop Image</h3>
-                            <p>Crop images to the perfect size</p>
+                </section>
+
+                <section class="group pro" id="protect" aria-labelledby="protect-title">
+                    <div class="wrap">
+                        <div class="group-head"><h2 id="protect-title">Protect and review</h2><p>Control what a PDF gives away.</p></div>
+                        <div class="bento b-pro">
+                            <a class="tool-card wide tint" href="?tool=sign-pdf" data-tool="sign-pdf">
+                                <svg class="art art-sign" viewBox="0 0 420 150" fill="none" aria-hidden="true"><path d="M20 122h380" stroke="var(--c2)" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round"/><path class="ink" pathLength="1" d="M34 96C62 40 92 14 98 30s-34 84-22 88 34-52 48-52-10 44 4 44 22-38 34-38-6 36 6 36 20-32 32-32 2 30 14 30 16-52 40-74 22 6 6 34-26 44-10 44 34-40 50-40-2 34 14 34 26-22 82-30" stroke="var(--c)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <svg class="ic" aria-hidden="true"><use href="#i-sign-pdf"/></svg>
+                                <div class="tx"><h3>Sign PDF</h3><p>Draw, type, or upload your signature</p></div>
+                            </a>
+                            <a class="tool-card tall solid" href="?tool=lock" data-tool="lock">
+                                <svg class="art art-lock" viewBox="0 0 200 220" aria-hidden="true"><defs><linearGradient id="lock-body" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#FFC4D3"/></linearGradient><linearGradient id="lock-bar" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE3EA"/><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#F08CA8"/></linearGradient></defs><path class="shackle" d="M56 110V66a44 44 0 0 1 88 0v44" fill="none" stroke="url(#lock-bar)" stroke-width="22" stroke-linecap="round"/><rect x="18" y="96" width="164" height="118" rx="34" fill="#A5063A"/><rect x="18" y="90" width="164" height="116" rx="34" fill="url(#lock-body)"/><g fill="#C4124B"><circle cx="52" cy="148" r="7.5"/><circle cx="76" cy="148" r="7.5"/><circle cx="100" cy="148" r="7.5"/><circle cx="124" cy="148" r="7.5"/><circle cx="148" cy="148" r="7.5"/></g></svg>
+                                <svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>
+                                <div class="tx"><h3>Lock PDF</h3><p>Add a password</p></div>
+                            </a>
+                            <a class="tool-card tall" href="?tool=redact-pdf" data-tool="redact-pdf">
+                                <div class="art art-redact" aria-hidden="true"><i style="width:46%"></i><i style="width:92%"></i><i class="k" style="width:64%"></i><i style="width:84%"></i><i class="k" style="width:88%"></i><i style="width:70%"></i><i class="k" style="width:38%"></i><i style="width:90%"></i></div>
+                                <svg class="ic" aria-hidden="true"><use href="#i-redact-pdf"/></svg>
+                                <div class="tx"><h3>Redact PDF</h3><p>Black out sensitive text for good</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=compare-pdf" data-tool="compare-pdf">
+                                <svg class="ic" aria-hidden="true"><use href="#i-compare-pdf"/></svg>
+                                <div class="tx"><h3>Compare PDF</h3><p>See what changed between two versions</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=metadata-scrubber" data-tool="metadata-scrubber">
+                                <svg class="ic" aria-hidden="true"><use href="#i-metadata-scrubber"/></svg>
+                                <div class="tx"><h3>Scrub Metadata</h3><p>Remove author, GPS and EXIF details</p></div>
+                            </a>
                         </div>
                     </div>
-                    <div class="tool-card" data-tool="rotate-image">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">rotate_right</span>
-                            <h3>Rotate Image</h3>
-                            <p>Rotate images in any direction</p>
+                </section>
+
+                <section class="group img" id="images" aria-labelledby="images-title">
+                    <div class="wrap">
+                        <div class="group-head"><h2 id="images-title">Images</h2><p>Resize, crop, convert and clean up.</p></div>
+                        <div class="bento b-img">
+                            <a class="tool-card big solid" href="?tool=remove-bg" data-tool="remove-bg">
+                                <div class="art art-cutout" aria-hidden="true"><svg viewBox="0 0 340 260"><defs><clipPath id="wipe"><rect x="-600" y="0" width="772" height="260"/></clipPath></defs><g clip-path="url(#wipe)"><rect x="-600" width="940" height="260" fill="#FFD9C2"/><circle cx="60" cy="60" r="34" fill="#FFF2DF"/><path d="M-600 260c200 0 420-30 600-60 60-40 110-30 172-50v110z" fill="#F7A98B"/></g><ellipse cx="172" cy="236" rx="74" ry="9" fill="#150A4A" opacity=".18"/><path d="M128 150h88l-10 74a12 12 0 0 1-12 10h-44a12 12 0 0 1-12-10z" fill="#fff"/><path d="M128 150h88l-3 22h-82z" fill="#DAD3FF"/><path d="M172 150C170 112 150 92 116 88c0 34 20 58 56 62z" fill="#12B8A2"/><path d="M172 150c-2-52 20-82 66-90 2 48-22 82-66 90z" fill="#0A8F86"/><path d="M172 152c-14-44-10-84 6-122 22 36 20 82-6 122z" fill="#3ED9BE"/><path d="M173 150c-2-40 0-70 5-100" stroke="#0A8F86" stroke-width="3" fill="none"/><path d="M172 0v260" stroke="#fff" stroke-width="3"/><circle cx="172" cy="190" r="17" fill="#fff"/><path d="M168 184l-6 6 6 6M176 184l6 6-6 6" stroke="#5233D6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                                <svg class="ic" aria-hidden="true"><use href="#i-remove-bg"/></svg>
+                                <div class="tx"><h3>Remove Background</h3><p>Cut out signatures and logos</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=resize" data-tool="resize">
+                                <svg class="ic" aria-hidden="true"><use href="#i-resize"/></svg>
+                                <div class="tx"><h3>Resize Image</h3><p>Set an exact width and height</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=crop" data-tool="crop">
+                                <svg class="ic" aria-hidden="true"><use href="#i-crop"/></svg>
+                                <div class="tx"><h3>Crop Image</h3><p>Cut an image down to one area</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=compress-image" data-tool="compress-image">
+                                <svg class="ic" aria-hidden="true"><use href="#i-compress-image"/></svg>
+                                <div class="tx"><h3>Compress Image</h3><p>Make an image file smaller</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=image-converter" data-tool="image-converter">
+                                <svg class="ic" aria-hidden="true"><use href="#i-image-converter"/></svg>
+                                <div class="tx"><h3>Convert Image</h3><p>Switch to JPG, PNG, WebP, BMP or ICO</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=rotate-image" data-tool="rotate-image">
+                                <svg class="ic" aria-hidden="true"><use href="#i-rotate-image"/></svg>
+                                <div class="tx"><h3>Rotate Image</h3><p>Turn or flip an image</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=watermark" data-tool="watermark">
+                                <svg class="ic" aria-hidden="true"><use href="#i-watermark"/></svg>
+                                <div class="tx"><h3>Watermark Image</h3><p>Add your text over an image</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=photo-resizer" data-tool="photo-resizer">
+                                <svg class="ic" aria-hidden="true"><use href="#i-photo-resizer"/></svg>
+                                <div class="tx"><h3>Photo Resizer</h3><p>Preset sizes for ID, social media and print</p></div>
+                            </a>
+                            <a class="tool-card" href="?tool=image-editor" data-tool="image-editor">
+                                <svg class="ic" aria-hidden="true"><use href="#i-image-editor"/></svg>
+                                <div class="tx"><h3>Image Editor</h3><p>Crop to a circle, round corners, flip, watermark</p></div>
+                            </a>
                         </div>
                     </div>
-                    <div class="tool-card" data-tool="watermark">
-                        <div class="tool-card-inner">
-                            <!-- FIX: Changed 'watermark' to 'water_drop' -->
-                            <span class="tool-icon material-symbols-outlined">water_drop</span>
-                            <h3>Watermark Image</h3>
-                            <p>Add text or logo watermarks</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="photo-resizer">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">photo_camera</span>
-                            <h3>Photo Resizer</h3>
-                            <p>ID, Social Media & more</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="image-editor">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">palette</span>
-                            <h3>Image Editor</h3>
-                            <p>Crop, round corners, rotate & watermark</p>
-                        </div>
-                    </div>
-                    <div class="tool-card" data-tool="remove-bg">
-                        <div class="tool-card-inner">
-                            <span class="tool-icon material-symbols-outlined">auto_fix_high</span>
-                            <h3>Remove Background</h3>
-                            <p>Extract transparent signatures & logos</p>
-                        </div>
-                    </div>
-                </div>
+                </section>
             </div>
+
+            <section class="results wrap" id="searchResults" aria-labelledby="searchTitle" hidden>
+                <h2 id="searchTitle" aria-live="polite"></h2>
+                <div class="results-grid" id="searchGrid"></div>
+            </section>
         </section>
 
-        <div id="toolContent"></div>
-        
+        <div id="toolContent" class="wrap"></div>
+
         <!-- Page Content Container for Footer Pages -->
         <section id="page-content-container" class="page" style="display:none;">
             <div id="pageContent"></div>
@@ -532,100 +390,101 @@
     </main>
 
     <!-- Toast Container -->
-    <div id="toastContainer" class="toast-container"></div>
+    <div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
 
-    <!-- ============================================
-         FOOTER
-    ============================================ -->
+    <!-- Asked once: may the browser keep a copy of the site for offline use? -->
+    <section id="cacheConsentDialog" class="consent org" role="dialog" aria-labelledby="consentTitle" aria-describedby="consentText" hidden>
+        <svg class="ic" aria-hidden="true"><use href="#i-offline"/></svg>
+        <h2 id="consentTitle">Use iZeroPDF without internet?</h2>
+        <p id="consentText">Your browser can keep a copy of the site, so it opens faster and works offline. Your files are never part of it.</p>
+        <div class="consent-actions">
+            <button class="btn btn-secondary" id="declineCacheBtn" type="button">No thanks</button>
+            <button class="btn btn-primary" id="acceptCacheBtn" type="button">Keep a copy</button>
+        </div>
+    </section>
+
     <footer class="footer">
-        <div class="footer-content">
-            <div class="footer-brand">
-                <img src="assets/icons/logo-light.png" alt="iZeroPDF Logo" class="footer-logo footer-logo-light">
-                <img src="assets/icons/logo-dark.png" alt="iZeroPDF Logo" class="footer-logo footer-logo-dark">
-                <span class="footer-brand-text">iZeroPDF</span>
+        <div class="footer-in wrap">
+            <p class="footer-line">Your files stay on your device. No data is ever uploaded.</p>
+            <div class="footer-bar">
+                <a class="brand" href="./" data-tool="home"><img src="assets/img/logo-dark.webp" alt="" width="36" height="32">iZeroPDF</a>
                 <span class="footer-version">v2.5.0</span>
+                <nav class="footer-links" aria-label="About iZeroPDF">
+                    <a class="footer-link" href="privacy.html">Privacy</a>
+                    <a class="footer-link" href="open-source.html">Open Source</a>
+                    <a class="footer-link" href="github.html">GitHub</a>
+                    <a class="footer-link" href="license.html">License</a>
+                    <a class="footer-link" href="support.html">Support</a>
+                </nav>
             </div>
-            
-            <div class="footer-links">
-                <a href="#" class="footer-link" data-page="privacy">Privacy</a>
-                <span class="footer-divider">·</span>
-                <a href="#" class="footer-link" data-page="open-source">Open Source</a>
-                <span class="footer-divider">·</span>
-                <a href="#" class="footer-link" data-page="github">GitHub</a>
-                <span class="footer-divider">·</span>
-                <a href="#" class="footer-link" data-page="license">License</a>
-                <span class="footer-divider">·</span>
-                <a href="#" class="footer-link" data-page="support">Support</a>
-            </div>
-            
-            <p class="footer-copy">
-                Your files stay on your device. No data is ever uploaded.
-            </p>
         </div>
     </footer>
 
     <!-- JavaScript Files -->
     <!-- Utils -->
-    <script src="js/utils/validators.js"></script>
-    <script src="js/utils/fileHelpers.js"></script>
-    <script src="js/utils/canvasHelpers.js"></script>
-    <script src="js/utils/zipHelpers.js"></script>
-    <script src="js/utils/downloadHelpers.js"></script>
-    <script src="js/utils/pdfLoader.js"></script>
+    <script src="js/utils/validators.js?v=2.6.0"></script>
+    <script src="js/utils/fileHelpers.js?v=2.6.0"></script>
+    <script src="js/utils/canvasHelpers.js?v=2.6.0"></script>
+    <script src="js/utils/zipHelpers.js?v=2.6.0"></script>
+    <script src="js/utils/downloadHelpers.js?v=2.6.0"></script>
+    <script src="js/utils/pdfLoader.js?v=2.6.0"></script>
     
     <!-- Core Engines -->
-    <script src="js/core/pdfProcessor.js"></script>
-    <script src="js/core/imageProcessor.js"></script>
-    <script src="js/core/cropEngine.js"></script>
-    <script src="js/core/mergeEngine.js"></script>
-    <script src="js/core/splitEngine.js"></script>
-    <script src="js/core/compressEngine.js"></script>
-    <script src="js/core/imageConverter.js"></script>
-    <script src="js/core/signEngine.js"></script>
-    <script src="js/core/metadataEngine.js"></script>
-    <script src="js/core/ocrEngine.js"></script>
-    <script src="js/core/redactEngine.js"></script>
-    <script src="js/core/bgRemovalEngine.js"></script>
-    <script src="js/core/grayscaleEngine.js"></script>
-    <script src="js/core/flattenEngine.js"></script>
-    <script src="js/core/docxEngine.js"></script>
-    <script src="js/core/nupEngine.js"></script>
-    <script src="js/core/compareEngine.js"></script>
-    <script src="js/core/batchEngine.js"></script>
+    <script src="js/core/pdfProcessor.js?v=2.6.0"></script>
+    <script src="js/core/imageProcessor.js?v=2.6.0"></script>
+    <script src="js/core/cropEngine.js?v=2.6.0"></script>
+    <script src="js/core/mergeEngine.js?v=2.6.0"></script>
+    <script src="js/core/splitEngine.js?v=2.6.0"></script>
+    <script src="js/core/compressEngine.js?v=2.6.0"></script>
+    <script src="js/core/imageConverter.js?v=2.6.0"></script>
+    <script src="js/core/signEngine.js?v=2.6.0"></script>
+    <script src="js/core/metadataEngine.js?v=2.6.0"></script>
+    <script src="js/core/ocrEngine.js?v=2.6.0"></script>
+    <script src="js/core/redactEngine.js?v=2.6.0"></script>
+    <script src="js/core/bgRemovalEngine.js?v=2.6.0"></script>
+    <script src="js/core/grayscaleEngine.js?v=2.6.0"></script>
+    <script src="js/core/flattenEngine.js?v=2.6.0"></script>
+    <script src="js/core/docxEngine.js?v=2.6.0"></script>
+    <script src="js/core/nupEngine.js?v=2.6.0"></script>
+    <script src="js/core/compareEngine.js?v=2.6.0"></script>
+    <script src="js/core/batchEngine.js?v=2.6.0"></script>
     
     <!-- UI Controllers -->
-    <script src="js/ui/imageToPdf.js"></script>
-    <script src="js/ui/cropTool.js"></script>
-    <script src="js/ui/resizeTool.js"></script>
-    <script src="js/ui/photoResizerTool.js"></script>
-    <script src="js/ui/mergeTool.js"></script>
-    <script src="js/ui/splitTool.js"></script>
-    <script src="js/ui/rotateTool.js"></script>
-    <script src="js/ui/extractTool.js"></script>
-    <script src="js/ui/compressTool.js"></script>
-    <script src="js/ui/lockTool.js"></script>
-    <script src="js/ui/removePagesTool.js"></script>
-    <script src="js/ui/pdfToJpgTool.js"></script>
-    <script src="js/ui/organizePdfTool.js"></script>
-    <script src="js/ui/imageConverterTool.js"></script>
-    <script src="js/ui/imageEditorTool.js"></script>
-    <script src="js/ui/signTool.js"></script>
-    <script src="js/ui/metadataTool.js"></script>
-    <script src="js/ui/ocrTool.js"></script>
-    <script src="js/ui/redactTool.js"></script>
-    <script src="js/ui/bgRemovalTool.js"></script>
-    <script src="js/ui/grayscaleTool.js"></script>
-    <script src="js/ui/flattenTool.js"></script>
-    <script src="js/ui/pdfToDocxTool.js"></script>
-    <script src="js/ui/nupTool.js"></script>
-    <script src="js/ui/compareTool.js"></script>
-    <script src="js/ui/batchTool.js"></script>
+    <script src="js/ui/toolCatalog.js?v=2.6.0"></script>
+    <script src="js/ui/toolShell.js?v=2.6.0"></script>
+    <script src="js/ui/home.js?v=2.6.0"></script>
+    <script src="js/ui/imageToPdf.js?v=2.6.0"></script>
+    <script src="js/ui/cropTool.js?v=2.6.0"></script>
+    <script src="js/ui/resizeTool.js?v=2.6.0"></script>
+    <script src="js/ui/photoResizerTool.js?v=2.6.0"></script>
+    <script src="js/ui/mergeTool.js?v=2.6.0"></script>
+    <script src="js/ui/splitTool.js?v=2.6.0"></script>
+    <script src="js/ui/rotateTool.js?v=2.6.0"></script>
+    <script src="js/ui/extractTool.js?v=2.6.0"></script>
+    <script src="js/ui/compressTool.js?v=2.6.0"></script>
+    <script src="js/ui/lockTool.js?v=2.6.0"></script>
+    <script src="js/ui/removePagesTool.js?v=2.6.0"></script>
+    <script src="js/ui/pdfToJpgTool.js?v=2.6.0"></script>
+    <script src="js/ui/organizePdfTool.js?v=2.6.0"></script>
+    <script src="js/ui/imageConverterTool.js?v=2.6.0"></script>
+    <script src="js/ui/imageEditorTool.js?v=2.6.0"></script>
+    <script src="js/ui/signTool.js?v=2.6.0"></script>
+    <script src="js/ui/metadataTool.js?v=2.6.0"></script>
+    <script src="js/ui/ocrTool.js?v=2.6.0"></script>
+    <script src="js/ui/redactTool.js?v=2.6.0"></script>
+    <script src="js/ui/bgRemovalTool.js?v=2.6.0"></script>
+    <script src="js/ui/grayscaleTool.js?v=2.6.0"></script>
+    <script src="js/ui/flattenTool.js?v=2.6.0"></script>
+    <script src="js/ui/pdfToDocxTool.js?v=2.6.0"></script>
+    <script src="js/ui/nupTool.js?v=2.6.0"></script>
+    <script src="js/ui/compareTool.js?v=2.6.0"></script>
+    <script src="js/ui/batchTool.js?v=2.6.0"></script>
     
     <!-- New Tools -->
-    <script src="js/ui/rotateImageTool.js"></script>
-    <script src="js/ui/watermarkTool.js"></script>
+    <script src="js/ui/rotateImageTool.js?v=2.6.0"></script>
+    <script src="js/ui/watermarkTool.js?v=2.6.0"></script>
     
-    <script src="js/router.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/router.js?v=2.6.0"></script>
+    <script src="js/app.js?v=2.6.0"></script>
 </body>
 </html>
