@@ -7,17 +7,27 @@ const SplitToolController = (function() {
 
     let currentFile = null;
     let totalPages = 0;
+    let splitResults = null;
+    let page = null;       // This visit's markup, detached once the user opens another tool
+    let isSplitting = false;
+    let inputVersion = 0;  // Goes up when the file or settings change
+    let latestLoad = null;
 
     function render() {
         var container = document.getElementById('toolContent');
         if (!container) return;
 
+        currentFile = null;
+        totalPages = 0;
+        isSplitting = false;
+        var extractOnly = Router.getCurrentRoute() === 'extract-pages';
+
         // ✅ REMOVED: <section class="page active"> wrapper
         container.innerHTML = `
             <div class="tool-page">
                 <div class="tool-header">
-                    <h2>✂️ Split PDF</h2>
-                    <p>Split a PDF into multiple documents</p>
+                    <h2>${extractOnly ? '📄 Extract Pages' : '✂️ Split PDF'}</h2>
+                    <p>${extractOnly ? 'Save selected pages of a PDF as separate files' : 'Split a PDF into multiple documents'}</p>
                 </div>
 
                 <div class="upload-area" id="splitUploadArea">
@@ -48,24 +58,25 @@ const SplitToolController = (function() {
                     <div id="rangesSettings" style="width: 100%;">
                         <label>
                             <span class="material-symbols-outlined">tag</span>
-                            Page Ranges (e.g., "1-3,5,7-9"):
-                            <input type="text" id="pageRanges" placeholder="1-3,5,7-9">
+                            Page Ranges (e.g., "1-3, 5, 8-"):
+                            <input type="text" id="pageRanges" placeholder="1-3, 5, 8-">
                         </label>
-                        <div class="hint-text" style="margin-left: 32px; margin-top: 4px; font-size: 12px; color: var(--md-sys-color-outline, #666);">Separate ranges with commas. Use hyphens for ranges.</div>
+                        <div class="hint-text" style="margin-left: 32px; margin-top: 4px; font-size: 12px; color: var(--md-sys-color-outline, #666);">Each range becomes one file. "8-" means page 8 to the end.</div>
                     </div>
                     <div id="countSettings" style="display:none; width: 100%;">
                         <label>
                             <span class="material-symbols-outlined">description</span>
                             Pages per file:
-                            <input type="number" id="pagesPerFile" value="5" min="1">
+                            <input type="number" id="pagesPerFile" value="5" min="1" step="1">
                         </label>
                     </div>
                     <div id="pagesSettings" style="display:none; width: 100%;">
                         <label>
                             <span class="material-symbols-outlined">tag</span>
-                            Page numbers to extract (e.g., "1,3,5"):
-                            <input type="text" id="extractPages" placeholder="1,3,5">
+                            Page numbers to extract (e.g., "1-3, 5, 8-"):
+                            <input type="text" id="extractPages" placeholder="1-3, 5, 8-">
                         </label>
+                        <div class="hint-text" style="margin-left: 32px; margin-top: 4px; font-size: 12px; color: var(--md-sys-color-outline, #666);">Each page becomes one file. "8-" means page 8 to the end.</div>
                     </div>
                     <div id="atSettings" style="display:none; width: 100%;">
                         <label>
@@ -108,7 +119,28 @@ const SplitToolController = (function() {
             </div>
         `;
 
+        page = container.querySelector('.tool-page');
+        clearResult();
         attachEvents();
+    }
+
+    /** The created files no longer match what is on screen */
+    function clearResult() {
+        inputVersion++;
+        splitResults = null;
+        closePreviewModal();
+        document.getElementById('splitResult').style.display = 'none';
+        var preview = document.getElementById('splitPreview');
+        preview.style.display = 'none';
+        preview.innerHTML = '';
+    }
+
+    function updateSplitButton() {
+        document.getElementById('splitPdfBtn').disabled = isSplitting || !currentFile;
+    }
+
+    function countLabel(count, noun) {
+        return count + ' ' + noun + (count === 1 ? '' : 's');
     }
 
     function attachEvents() {
@@ -120,7 +152,9 @@ const SplitToolController = (function() {
         if (fileInput) {
             fileInput.addEventListener('change', function(e) {
                 var file = this.files[0];
-                if (file && Validators.isPDF(file)) {
+                this.value = ''; // So the same file can be picked again
+                if (!file) return;
+                if (Validators.isPDF(file)) {
                     handleFile(file);
                 } else {
                     showToast('error', 'Please upload a valid PDF');
@@ -141,8 +175,11 @@ const SplitToolController = (function() {
                 e.preventDefault();
                 this.classList.remove('dragover');
                 var file = e.dataTransfer.files[0];
-                if (file && Validators.isPDF(file)) {
+                if (!file) return;
+                if (Validators.isPDF(file)) {
                     handleFile(file);
+                } else {
+                    showToast('error', 'Please upload a valid PDF');
                 }
             });
         }
@@ -154,8 +191,13 @@ const SplitToolController = (function() {
                 document.getElementById('countSettings').style.display = method === 'count' ? 'block' : 'none';
                 document.getElementById('pagesSettings').style.display = method === 'pages' ? 'block' : 'none';
                 document.getElementById('atSettings').style.display = method === 'at' ? 'block' : 'none';
+                clearResult();
             });
         }
+
+        ['pageRanges', 'pagesPerFile', 'extractPages', 'splitAtPages'].forEach(function(id) {
+            document.getElementById(id).addEventListener('input', clearResult);
+        });
 
         if (splitBtn) splitBtn.addEventListener('click', splitPDF);
         document.getElementById('downloadSplitBtn').addEventListener('click', downloadAll);
@@ -163,24 +205,29 @@ const SplitToolController = (function() {
     }
 
     async function handleFile(file) {
-        currentFile = file;
-        
-        try {
-            totalPages = await PDFProcessor.getPDFPageCount(file);
-            
-            var infoDiv = document.getElementById('splitFileInfoContainer');
-            var infoSpan = document.getElementById('splitFileInfo');
-            if (infoDiv && infoSpan) {
-                infoDiv.style.display = 'block';
-                infoSpan.textContent = '📄 ' + file.name + ' (' + totalPages + ' pages, ' + FileHelpers.formatFileSize(file.size) + ')';
-            }
+        var visit = page;
+        var infoDiv = document.getElementById('splitFileInfoContainer');
+        currentFile = null;
+        clearResult();
+        updateSplitButton();
+        infoDiv.style.display = 'none';
+        // Settings may change while the file is read, but only the last file picked counts
+        var load = latestLoad = {};
 
-            document.getElementById('splitPdfBtn').disabled = false;
-            document.getElementById('splitResult').style.display = 'none';
-            
-            showToast('success', 'Loaded PDF with ' + totalPages + ' pages');
+        try {
+            var pageCount = await PDFProcessor.getPDFPageCount(file);
+            if (!visit.isConnected || load !== latestLoad) return;
+
+            currentFile = file;
+            totalPages = pageCount;
+            infoDiv.style.display = 'block';
+            document.getElementById('splitFileInfo').textContent = '📄 ' + file.name + ' (' + countLabel(totalPages, 'page') + ', ' + FileHelpers.formatFileSize(file.size) + ')';
+            updateSplitButton();
+
+            showToast('success', 'Loaded PDF with ' + countLabel(totalPages, 'page'));
 
         } catch (error) {
+            if (!visit.isConnected || load !== latestLoad) return;
             console.error('Error reading PDF:', error);
             showToast('error', 'Failed to read PDF: ' + error.message);
         }
@@ -193,70 +240,71 @@ const SplitToolController = (function() {
         }
 
         var splitBtn = document.getElementById('splitPdfBtn');
-        splitBtn.disabled = true;
+        var buttonHtml = splitBtn.innerHTML;
+        var visit = page;
+        var file = currentFile;
+        clearResult();
+        var version = inputVersion;
+        var isOutdated = function() { return !visit.isConnected || version !== inputVersion; };
+        isSplitting = true;
+        updateSplitButton();
         splitBtn.textContent = 'Splitting...';
 
         try {
             var method = document.getElementById('splitMethod').value;
-            var results = [];
+            var results;
 
             switch (method) {
                 case 'ranges':
-                    var rangesStr = document.getElementById('pageRanges').value;
-                    if (!rangesStr) {
-                        throw new Error('Please specify page ranges');
-                    }
-                    var ranges = rangesStr.split(',').map(function(s) { return s.trim(); });
-                    results = await SplitEngine.splitByRanges(currentFile, ranges);
+                    var ranges = SplitEngine.parsePageList(document.getElementById('pageRanges').value, totalPages);
+                    results = await SplitEngine.splitByRanges(file, ranges, isOutdated);
                     break;
 
                 case 'count':
-                    var perFile = parseInt(document.getElementById('pagesPerFile').value);
-                    if (perFile < 1) throw new Error('Invalid pages per file');
-                    results = await SplitEngine.splitByPageCount(currentFile, perFile);
+                    var perFile = Number(document.getElementById('pagesPerFile').value);
+                    results = await SplitEngine.splitByPageCount(file, perFile, isOutdated);
                     break;
 
                 case 'pages':
-                    var pagesStr = document.getElementById('extractPages').value;
-                    if (!pagesStr) throw new Error('Please specify pages to extract');
-                    var pages = pagesStr.split(',').map(function(s) { return parseInt(s.trim()); }).filter(function(n) { return !isNaN(n); });
-                    results = await SplitEngine.extractPages(currentFile, pages);
+                    var pages = SplitEngine.parsePageList(document.getElementById('extractPages').value, totalPages).flat();
+                    results = await SplitEngine.extractPages(file, pages, isOutdated);
                     break;
 
                 case 'at':
-                    var atStr = document.getElementById('splitAtPages').value;
-                    if (!atStr) throw new Error('Please specify split points');
-                    var atPages = atStr.split(',').map(function(s) { return parseInt(s.trim()); }).filter(function(n) { return !isNaN(n); });
-                    results = await SplitEngine.splitAtPages(currentFile, atPages);
+                    var atPages = SplitEngine.parsePageList(document.getElementById('splitAtPages').value, totalPages, false).flat();
+                    results = await SplitEngine.splitAtPages(file, atPages, isOutdated);
                     break;
 
                 default:
                     throw new Error('Unknown split method');
             }
 
-            if (results.length === 0) {
-                throw new Error('No parts created');
+            if (!visit.isConnected) return;
+            if (!results || isOutdated()) {
+                showToast('info', 'File or settings changed. Split again.');
+                return;
             }
 
-            window._splitResults = results;
+            splitResults = results;
 
             document.getElementById('splitResult').style.display = 'block';
-            document.getElementById('splitResultInfo').textContent = results.length + ' parts created';
+            document.getElementById('splitResultInfo').textContent = countLabel(results.length, 'file') + ' created';
+            document.getElementById('splitPreview').style.display = 'block';
+            renderPreviewGrid(results);
 
-            var preview = document.getElementById('splitPreview');
-            if (preview) {
-                preview.style.display = 'block';
-                renderPreviewGrid(results);
-            }
-
-            showToast('success', 'Split into ' + results.length + ' parts');
+            showToast('success', 'Created ' + countLabel(results.length, 'file'));
 
         } catch (error) {
+            if (!visit.isConnected) return;
             console.error('Split error:', error);
             showToast('error', 'Split failed: ' + error.message);
         } finally {
-            splitBtn.disabled = false;
-            splitBtn.textContent = 'Split PDF';
+            if (visit.isConnected) {
+                window.showProgress(false);
+                isSplitting = false;
+                updateSplitButton();
+                splitBtn.innerHTML = buttonHtml;
+            }
         }
     }
 
@@ -272,7 +320,7 @@ const SplitToolController = (function() {
                         <div id="preview-fallback-${i}" style="font-size:48px; display: none;">📄</div>
                     </div>
                     <div style="font-size:14px; font-weight: 500; color: var(--md-sys-color-on-surface, #1f2937); text-align: center; margin-bottom: 4px; word-break: break-all; max-width: 100%;">${FileHelpers.escapeHtml(result.filename)}</div>
-                    <div style="font-size:12px; color: var(--md-sys-color-on-surface-variant, #6b7280); margin-bottom: 12px;">${result.pageCount || (result.pages ? result.pages.length : 0)} pages</div>
+                    <div style="font-size:12px; color: var(--md-sys-color-on-surface-variant, #6b7280); margin-bottom: 12px;">${countLabel(result.pageCount, 'page')}</div>
                     <div style="display: flex; gap: 8px; width: 100%;">
                         <button class="btn btn-secondary preview-view-btn" data-index="${i}" style="flex: 1; padding: 8px; font-size: 13px; margin: 0; display: flex; align-items: center; justify-content: center; gap: 4px;">
                             <span class="material-symbols-outlined" style="font-size: 16px;">visibility</span> View
@@ -290,20 +338,20 @@ const SplitToolController = (function() {
         html += '</div>';
         preview.innerHTML = html;
 
-        document.querySelectorAll('.preview-view-btn').forEach(function(btn) {
+        preview.querySelectorAll('.preview-view-btn').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 var idx = parseInt(this.getAttribute('data-index'));
-                var r = window._splitResults[idx];
+                var r = results[idx];
                 r.blob.arrayBuffer().then(function(ab) {
                     showPreviewModal(new Uint8Array(ab), r.filename);
                 });
             });
         });
 
-        document.querySelectorAll('.preview-download-btn').forEach(function(btn) {
+        preview.querySelectorAll('.preview-download-btn').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 var idx = parseInt(this.getAttribute('data-index'));
-                var r = window._splitResults[idx];
+                var r = results[idx];
                 DownloadHelpers.downloadBlob(r.blob, r.filename);
                 showToast('success', 'Downloaded ' + r.filename);
             });
@@ -312,30 +360,29 @@ const SplitToolController = (function() {
         generateThumbnails(results);
     }
 
-    function showPreviewModal(pdfData, filename) {
+    function closePreviewModal() {
         var modal = document.getElementById('pdf-preview-modal');
-        if (!modal) {
-            modal = document.createElement('div');
-            modal.id = 'pdf-preview-modal';
-            modal.style.cssText = "position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 20px; box-sizing: border-box; overflow-y: auto; backdrop-filter: blur(4px);";
-            
-            modal.innerHTML = `
-                <div style="width: 100%; max-width: 800px; display: flex; justify-content: space-between; align-items: center; color: white; margin-bottom: 20px; padding: 0 10px;">
-                    <h3 style="margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 80%;">${FileHelpers.escapeHtml(filename)}</h3>
-                    <button id="close-preview-modal" style="padding: 8px 16px; background: #fff; color: #000; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Close</button>
-                </div>
-                <div id="modal-pdf-pages" style="display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; max-width: 800px;"></div>
-            `;
-            document.body.appendChild(modal);
-            
-            document.getElementById('close-preview-modal').addEventListener('click', function() {
-                modal.remove();
-            });
-        } else {
-            modal.querySelector('h3').textContent = filename;
-            modal.style.display = 'flex';
-            document.getElementById('modal-pdf-pages').innerHTML = '';
-        }
+        if (modal) modal.remove();
+        window.removeEventListener('popstate', closePreviewModal);
+    }
+
+    function showPreviewModal(pdfData, filename) {
+        closePreviewModal();
+        var modal = document.createElement('div');
+        modal.id = 'pdf-preview-modal';
+        modal.style.cssText = "position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 20px; box-sizing: border-box; overflow-y: auto; backdrop-filter: blur(4px);";
+
+        modal.innerHTML = `
+            <div style="width: 100%; max-width: 800px; display: flex; justify-content: space-between; align-items: center; color: white; margin-bottom: 20px; padding: 0 10px;">
+                <h3 style="margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 80%;">${FileHelpers.escapeHtml(filename)}</h3>
+                <button id="close-preview-modal" style="padding: 8px 16px; background: #fff; color: #000; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Close</button>
+            </div>
+            <div id="modal-pdf-pages" style="display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; max-width: 800px;"></div>
+        `;
+        document.body.appendChild(modal);
+
+        document.getElementById('close-preview-modal').addEventListener('click', closePreviewModal);
+        window.addEventListener('popstate', closePreviewModal); // Browser Back leaves the tool
 
         renderModalPages(pdfData);
     }
@@ -379,13 +426,15 @@ const SplitToolController = (function() {
         }
 
         for (var i = 0; i < Math.min(results.length, 12); i++) {
+            if (results !== splitResults) return;
             var result = results[i];
             try {
                 var arrayBuffer = await result.blob.arrayBuffer();
                 var loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
                 var pdf = await loadingTask.promise;
                 var page = await pdf.getPage(1);
-                
+                if (results !== splitResults) return;
+
                 var viewport = page.getViewport({ scale: 0.5 });
                 var canvas = document.getElementById('preview-canvas-' + i);
                 if (!canvas) continue;
@@ -409,27 +458,30 @@ const SplitToolController = (function() {
         }
     }
 
-    function downloadAll() {
-        var results = window._splitResults;
+    async function downloadAll() {
+        var results = splitResults;
         if (!results || results.length === 0) {
-            showToast('warning', 'No parts to download');
+            showToast('warning', 'No files to download');
             return;
         }
 
-        for (var i = 0; i < results.length; i++) {
-            var result = results[i];
-            DownloadHelpers.downloadBlob(result.blob, result.filename);
-        }
+        // One at a time: browsers drop some of the files when many downloads start at once
+        var downloadBtn = document.getElementById('downloadSplitBtn');
+        downloadBtn.disabled = true;
+        await DownloadHelpers.downloadMultiple(results, 200);
+        downloadBtn.disabled = false;
 
-        showToast('success', 'Downloaded ' + results.length + ' parts');
+        showToast('success', 'Downloaded ' + countLabel(results.length, 'file'));
     }
 
     async function downloadZip() {
-        var results = window._splitResults;
+        var results = splitResults;
         if (!results || results.length === 0) {
-            showToast('warning', 'No parts to download');
+            showToast('warning', 'No files to download');
             return;
         }
+
+        var zipName = currentFile.name.replace(/\.[^/.]+$/, '') + '_split.zip';
 
         try {
             showToast('info', 'Creating ZIP...');
@@ -439,7 +491,7 @@ const SplitToolController = (function() {
             });
             
             var zip = await ZipHelpers.createZip(files);
-            DownloadHelpers.downloadBlob(zip, 'split_parts.zip');
+            DownloadHelpers.downloadBlob(zip, zipName);
             
             showToast('success', 'ZIP file downloaded');
         } catch (error) {
