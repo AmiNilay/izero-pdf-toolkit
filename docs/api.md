@@ -19,7 +19,6 @@ The functions the tools use. Everything runs in the browser. There is no build s
 ### MergeEngine
 - **async** `mergePDFs(pdfFiles, options)`: PDF bytes.
   - `pageSize = null`: `null` uses the size of the first page, `'original'` keeps every page as it is, or `'a4'`, `'letter'`, `'legal'`, `'a3'`, `'a5'`
-  - `orientation = null`: `'portrait'` or `'landscape'`
   - `addPageNumbers = false`, `pageNumberPosition = 'bottom-center'`, `pageNumberFormat = 'Page {page} of {total}'`
   - `onNotice(text)`: called for each thing the merged PDF could not keep
 
@@ -45,7 +44,6 @@ The split functions return a list of `{ blob, filename, pages, pageCount }`, or 
 ### GrayscaleEngine
 - **async** `convertPdfToGrayscale(file, options)`: PDF bytes. Every page becomes a JPEG picture.
   - `mode = 'grayscale'` or `'monochrome'`, `threshold = 128`, `quality = 0.85`, `scale = 2`, `onProgress(current, total, text)`
-- `processImageData(imageData, mode, threshold)`: changes the pixels in place.
 
 ### NupEngine
 - **async** `imposePdf(file, options)`: PDF bytes.
@@ -53,7 +51,6 @@ The split functions return a list of `{ blob, filename, pages, pageCount }`, or 
   - `margin = 20` and `spacing = 12` in points
   - `onProgress(current, total, status)`
   - `onLost({ annotations, links })`: how many could not be kept
-- `PAGE_SIZES`: the sheet sizes in points.
 
 ### FlattenEngine
 - **async** `inspectPdfForms(file)`: `{ pageCount, fieldCount, hasForm, fields, annotations, popupTexts, signed }`.
@@ -78,11 +75,9 @@ The split functions return a list of `{ blob, filename, pages, pageCount }`, or 
 Languages are Tesseract codes, such as `eng`. Progress is only sent to the run that is being read.
 - **async** `recognizeImage(imageSource, lang = 'eng', onProgress = null)`: `{ text, confidence, lines, words }`. Runs wait for each other.
 - **async** `recognizePdfPage(pdfBuffer, pageNumber = 1, lang = 'eng', onProgress = null)`: the same for one page.
-- **async** `terminate()`: stops the text reader and frees its memory.
 
 ### DocxEngine
 - **async** `convertPdfToDocx(file, options)`: a .docx blob with the text only. Option: `onProgress(current, total, text)`.
-- **async** `extractPdfTextStructure(arrayBuffer, onProgress)`: a list of `{ pageNumber, paragraphs }`.
 
 ### CompareEngine
 - **async** `loadPdfDocument(file)`: a PDF.js document.
@@ -110,7 +105,7 @@ Languages are Tesseract codes, such as `eng`. Progress is only sent to the run t
   - `targetFormat`: `'jpg'`, `'jpeg'`, `'png'`, `'webp'`, `'bmp'` or `'ico'`
   - `quality = 0.92`, `maxWidth`, `maxHeight`
 - **async** `batchConvert(files, targetFormat, options)`: a list of the same results. A file that fails gives `{ error, name }`.
-- `SUPPORTED_FORMATS`, `OUTPUT_FORMATS`
+- `SUPPORTED_FORMATS`
 
 ### CropEngine
 Works on one image at a time.
@@ -134,7 +129,7 @@ Always open PDFs through this. It handles PDFs with restrictions and gives a cle
 
 ### FileHelpers
 - `escapeHtml(str)`: use this for every file name or other outside text put into HTML.
-- **async** `readAsArrayBuffer(file)`, `readAsDataURL(file)`, `readAsText(file)`
+- **async** `readAsArrayBuffer(file)`, `readAsDataURL(file)`
 - **async** `loadImage(file)`, `loadImageFromDataURL(dataURL)`
 - `createPreviewImage(blob)`: an `<img>` element to put on the page.
 - **async** `canvasToBlob(canvas, mimeType = 'image/png', quality = 0.92)`
@@ -147,22 +142,16 @@ The image functions return a new canvas.
 - `resizeImage(image, maxWidth, maxHeight, maintainAspect = true)`
 - `cropImage(image, x, y, width, height)`
 - `rotateImage(image, degrees)`
-- `applyFilter(image, filter, value = null)`: `'grayscale'`, `'sepia'`, `'brightness'`, `'contrast'` or `'blur'`
-- `getImageData(canvas)`, `putImageData(canvas, imageData)`
 
 ### DownloadHelpers
 - `downloadBlob(blob, filename)`
 - **async** `downloadMultiple(files, delay = 500)`: `files` is a list of `{ blob, filename }`.
-- `saveAs(blob, filename)`: uses FileSaver.js if it is loaded.
 
 ### ZipHelpers
 Each returns a ZIP blob.
 - **async** `createZip(files)`: `files` is a list of `{ filename, data }`.
-- **async** `createZipFromImages(images, baseName = 'images')`
-- **async** `createZipFromPDFs(pdfs, baseName = 'documents')`
 
 ### Validators
-- `isNumber(value, min = null, max = null)`
 - `isPDF(file)`, `isImage(file)`: check the type or the file extension, not the content.
 - `checkFileSize(file, maxMB = 100)`: true if the file is not larger.
 - `validatePageRange(range, totalPages)`: `{ valid, pages }` or `{ valid: false, error }`.
