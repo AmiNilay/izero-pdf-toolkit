@@ -16,6 +16,8 @@ const CompressEngine = (function() {
     const PAGE_RANGE = { dpi: [50, 200], quality: [30, 90] };
     const SEARCH_STEPS = 7;
     const MAX_CANVAS_AREA = 16000000; // Safari silently draws nothing on larger ones
+    const SCAN_CHUNK = 4 * 1024 * 1024;
+    const SIGNATURE_BROKEN = ' The digital signature is not valid in the compressed file, so keep the original.';
 
     /**
      * Compress a PDF, by level or to a target size.
@@ -34,6 +36,7 @@ const CompressEngine = (function() {
         if (targetSizeKB) return compressPDFToTargetSize(original, targetSizeKB, onProgress);
 
         const pdf = await PdfLoader.load(original, { notify: false, updateMetadata: false });
+        const signed = hasSignature(pdf);
         compressStructure(pdf);
 
         const level = PDF_LEVELS[strategy];
@@ -57,6 +60,7 @@ const CompressEngine = (function() {
         } else if (level) {
             note = 'No images could be made smaller this way. ' + note;
         }
+        if (signed) note += SIGNATURE_BROKEN;
         return pdfResult(original, bytes, { note });
     }
 
@@ -70,10 +74,12 @@ const CompressEngine = (function() {
         }
 
         const pdf = await PdfLoader.load(original, { notify: false, updateMetadata: false });
+        const signed = hasSignature(pdf);
         compressStructure(pdf);
         let smallest = await savePdf(pdf);
         const finish = (bytes, details) => {
             PdfLoader.notifyRestrictions(pdf);
+            if (signed) details.note += SIGNATURE_BROKEN;
             return pdfResult(original, bytes, details);
         };
         if (smallest.length <= targetBytes) {
@@ -179,6 +185,55 @@ const CompressEngine = (function() {
         pdf.destroy();
         if (restricted) note += ' It is still encrypted, with the restrictions set by its owner.';
         return pdfResult(original, original, { unchanged: true, note });
+    }
+
+    /**
+     * Tell whether a PDF has a digital signature, which any change to the file makes invalid.
+     * Every signature states the bytes it covers in a ByteRange, which is never compressed itself,
+     * so files without one do not have to be parsed.
+     * @param {File} pdfFile
+     * @returns {Promise<boolean>}
+     */
+    async function isSigned(pdfFile) {
+        const word = '/ByteRange';
+        let found = false;
+        for (let start = 0; start < pdfFile.size && !found; start += SCAN_CHUNK) {
+            const chunk = await pdfFile.slice(start, start + SCAN_CHUNK + word.length).arrayBuffer();
+            found = new TextDecoder('latin1').decode(chunk).includes(word);
+        }
+        if (!found) return false;
+        const original = await FileHelpers.readAsArrayBuffer(pdfFile);
+        return hasSignature(await PdfLoader.load(original, { notify: false, updateMetadata: false }));
+    }
+
+    /** Only signatures that are filled in count, not empty fields that wait for one */
+    function hasSignature(pdf) {
+        const { PDFName, PDFDict, PDFArray } = PDFLib;
+        const get = (dict, key) => dict.lookup(PDFName.of(key));
+
+        const permissions = get(pdf.catalog, 'Perms');
+        if (permissions instanceof PDFDict &&
+            ['DocMDP', 'UR3'].some(key => get(permissions, key) instanceof PDFDict)) return true;
+
+        const form = get(pdf.catalog, 'AcroForm');
+        const seen = new Set();
+        const queue = [];
+        // Type and value of a field also count for the fields below it
+        const addAll = (fields, type, value) => {
+            if (!(fields instanceof PDFArray)) return;
+            for (let i = 0; i < fields.size(); i++) queue.push({ field: fields.lookup(i), type, value });
+        };
+        if (form instanceof PDFDict) addAll(get(form, 'Fields'));
+        while (queue.length) {
+            let { field, type, value } = queue.pop();
+            if (!(field instanceof PDFDict) || seen.has(field)) continue;
+            seen.add(field);
+            type = get(field, 'FT') || type;
+            value = get(field, 'V') || value;
+            if (type === PDFName.of('Sig') && value instanceof PDFDict) return true;
+            addAll(get(field, 'Kids'), type, value);
+        }
+        return false;
     }
 
     /**
@@ -665,7 +720,8 @@ const CompressEngine = (function() {
         compressPDF,
         compressImage,
         compressToTargetSize,
-        batchCompressImages
+        batchCompressImages,
+        isSigned
     };
 })();
 
