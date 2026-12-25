@@ -21,6 +21,7 @@ const Router = (function() {
         'merge': { title: 'Merge PDF', render: renderMergeTool },
         'split': { title: 'Split PDF', render: renderSplitTool },
         'rotate': { title: 'Rotate PDF', render: renderRotateTool },
+        'extract-pages': { title: 'Extract Pages', render: renderExtractPages },
         'extract': { title: 'Extract Images', render: renderExtractTool },
         'organize-pdf': { title: 'Organize PDF', render: renderOrganizePdf },
 
@@ -58,28 +59,26 @@ const Router = (function() {
         'support': 'support.html'
     };
 
+    const homeTitle = document.title;
     let currentRoute = 'home';
+
+    // Own keys only, so names like "constructor" are not mistaken for routes
+    function hasRoute(tool) {
+        return Object.prototype.hasOwnProperty.call(routes, tool);
+    }
+
+    function getToolFromUrl() {
+        var tool = new URLSearchParams(window.location.search).get('tool');
+        return tool && hasRoute(tool) ? tool : 'home';
+    }
 
     function init() {
         console.log('Router initializing...');
 
-        document.querySelectorAll('.nav-link[data-tool]').forEach(function(link) {
+        // One listener per element: a second one would add a second history entry
+        document.querySelectorAll('.nav-link[data-tool], .tool-card[data-tool], [data-tool="home"]').forEach(function(link) {
             link.addEventListener('click', function(e) {
                 e.preventDefault();
-                var tool = this.dataset.tool;
-                if (tool) navigate(tool);
-            });
-        });
-
-        document.querySelectorAll('[data-tool="home"]').forEach(function(link) {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                navigate('home');
-            });
-        });
-
-        document.querySelectorAll('.tool-card[data-tool]').forEach(function(card) {
-            card.addEventListener('click', function() {
                 var tool = this.dataset.tool;
                 if (tool) navigate(tool);
             });
@@ -96,26 +95,25 @@ const Router = (function() {
         });
 
         window.addEventListener('popstate', function(e) {
-            var state = e.state || {};
-            var tool = state.tool || 'home';
+            var tool = getToolFromUrl();
+            // No state means only the #hash changed: keep the open tool and its files
+            if (!e.state && tool === currentRoute) return;
             navigate(tool, true);
         });
 
-        var params = new URLSearchParams(window.location.search);
-        var initialTool = params.get('tool') || 'home';
-        navigate(initialTool, true);
+        navigate(getToolFromUrl(), true);
 
         console.log('Router initialized');
     }
 
     function navigate(tool, replaceState) {
-        replaceState = replaceState || false;
-
-        if (!routes[tool]) {
+        if (!hasRoute(tool)) {
             console.warn('Route "' + tool + '" not found, redirecting to home');
             tool = 'home';
         }
 
+        // Reopening the current tool must not add a history entry
+        replaceState = replaceState || tool === currentRoute;
         currentRoute = tool;
 
         var pathname = window.location.pathname;
@@ -136,7 +134,7 @@ const Router = (function() {
 
         var route = routes[tool];
         if (route) {
-            document.title = route.title + ' | iZeroPDF';
+            document.title = tool === 'home' ? homeTitle : route.title + ' | iZeroPDF';
             try {
                 route.render();
             } catch (e) {
@@ -220,6 +218,15 @@ const Router = (function() {
 
     function renderMergeTool() { showPage('tool'); if (typeof MergeToolController !== 'undefined') MergeToolController.render(); else showError('Merge tool not loaded'); }
     function renderSplitTool() { showPage('tool'); if (typeof SplitToolController !== 'undefined') SplitToolController.render(); else showError('Split tool not loaded'); }
+    // Split tool with "Extract Specific Pages" already chosen
+    function renderExtractPages() {
+        renderSplitTool();
+        var method = document.getElementById('splitMethod');
+        if (method) {
+            method.value = 'pages';
+            method.dispatchEvent(new Event('change'));
+        }
+    }
     function renderRotateTool() { showPage('tool'); if (typeof RotateToolController !== 'undefined') RotateToolController.render(); else showError('Rotate tool not loaded'); }
     function renderExtractTool() { showPage('tool'); if (typeof ExtractToolController !== 'undefined') ExtractToolController.render(); else showError('Extract Images tool not loaded'); }
     function renderOrganizePdf() { showPage('tool'); if (typeof OrganizePdfToolController !== 'undefined') OrganizePdfToolController.render(); else showError('Organize PDF tool not loaded'); }
